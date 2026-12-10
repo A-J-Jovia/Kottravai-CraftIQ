@@ -34,8 +34,21 @@ export function formatINR(paise) {
   return new Intl.NumberFormat('en-IN', {
     style: 'currency',
     currency: 'INR',
-    maximumFractionDigits: rupees % 1 === 0 ? 0 : 2,
+    minimumFractionDigits: rupees % 1 === 0 ? 0 : 2,
+    maximumFractionDigits: 2,
   }).format(rupees);
+}
+
+export function formatRupeesExact(rupees) {
+  if (typeof rupees !== 'number' || Number.isNaN(rupees)) return '₹0';
+  const rounded = Math.round(rupees * 100) / 100;
+  const hasPaise = Math.round(rounded * 100) % 100 !== 0;
+  return new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency: 'INR',
+    minimumFractionDigits: hasPaise ? 2 : 0,
+    maximumFractionDigits: 2,
+  }).format(rounded);
 }
 
 function formatBrandingLabel(method) {

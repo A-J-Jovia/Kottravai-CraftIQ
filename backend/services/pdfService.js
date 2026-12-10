@@ -2,7 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const PDFDocument = require('pdfkit');
 const QRCode = require('qrcode');
-const { uploadBuffer } = require('./storageService');
+const { uploadBuffer, UPLOADS_DIR } = require('./storageService');
 
 const FONT_REGULAR_PATH = path.join(__dirname, '..', 'assets', 'fonts', 'DejaVuSans.ttf');
 const FONT_BOLD_PATH = path.join(__dirname, '..', 'assets', 'fonts', 'DejaVuSans-Bold.ttf');
@@ -24,17 +24,55 @@ function formatDateIndia(dateInput) {
   });
 }
 
+async function loadLogoRasterBuffer(logoUrl) {
+  if (!logoUrl || typeof logoUrl !== 'string') return null;
+  const trimmed = logoUrl.trim();
+  if (!trimmed || trimmed.toLowerCase().endsWith('.svg')) return null;
+
+  try {
+    const uploadsMarker = '/uploads/';
+    const idx = trimmed.indexOf(uploadsMarker);
+    if (idx !== -1) {
+      const rel = trimmed.slice(idx + uploadsMarker.length).replace(/^\/+/, '');
+      const localPath = path.resolve(UPLOADS_DIR, rel);
+      if (localPath.startsWith(path.resolve(UPLOADS_DIR)) && fs.existsSync(localPath)) {
+        return await fs.promises.readFile(localPath);
+      }
+    }
+
+    if (/^https?:\/\//i.test(trimmed)) {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 3000);
+      try {
+        const resp = await fetch(trimmed, { signal: controller.signal });
+        if (!resp.ok) return null;
+        const ct = resp.headers.get('content-type') || '';
+        if (ct.includes('svg')) return null;
+        return Buffer.from(await resp.arrayBuffer());
+      } finally {
+        clearTimeout(timeout);
+      }
+    }
+  } catch (err) {
+    console.warn('Could not load logo proof for PDF:', err.message);
+  }
+  return null;
+}
+
 async function generateQuotePdfBuffer(quote, settings) {
   const frontendBase = (process.env.FRONTEND_URL || 'http://localhost:5173').replace(/\/$/, '');
   const impactUrl = `${frontendBase}/impact/${quote._id}`;
-  const qrBuffer = await QRCode.toBuffer(impactUrl, {
-    width: 140,
-    margin: 1,
-    color: {
-      dark: '#1E4D3B',
-      light: '#FAF5EC',
-    },
-  });
+  const [qrBuffer, logoBuffer] = await Promise.all([
+    QRCode.toBuffer(impactUrl, {
+      width: 140,
+      margin: 1,
+      color: {
+        dark: '#1E4D3B',
+        light: '#FAF5EC',
+      },
+    }),
+    loadLogoRasterBuffer(quote.logo_url),
+  ]);
 
   const hasCustomFonts = fs.existsSync(FONT_REGULAR_PATH) && fs.existsSync(FONT_BOLD_PATH);
 
@@ -61,88 +99,99 @@ async function generateQuotePdfBuffer(quote, settings) {
     const issueDate = quote.releasedAt || quote.createdAt || new Date();
 
     // Header Banner
-    doc.rect(40, 36, pageW, 68).fill('#1E4D3B');
-    doc.fillColor('#FAF5EC').font('Bold').fontSize(17).text('KOTTRAVAI', 54, 48);
+    doc.rect(40, 34, pageW, 64).fill('#1E4D3B');
+    doc.fillColor('#FAF5EC').font('Bold').fontSize(17).text('KOTTRAVAI', 54, 46);
     doc
       .font('Body')
-      .fontSize(9.5)
-      .text('Women-Led Handcrafted Sustainable Corporate Gifting · Coimbatore, Tamil Nadu', 54, 70);
+      .fontSize(9.2)
+      .text('Women-Led Handcrafted Sustainable Corporate Gifting · Coimbatore, Tamil Nadu', 54, 67);
     doc
       .font('Bold')
       .fontSize(11)
       .fillColor('#F9E1D8')
-      .text('PROFORMA QUOTATION', 40, 48, { width: pageW - 14, align: 'right' });
+      .text('PROFORMA QUOTATION', 40, 46, { width: pageW - 14, align: 'right' });
     doc
       .font('Body')
       .fontSize(9)
       .fillColor('#FAF5EC')
-      .text(`Status: ${String(quote.status || 'RELEASED').toUpperCase()}`, 40, 68, {
+      .text(`Status: ${String(quote.status || 'RELEASED').toUpperCase()}`, 40, 65, {
         width: pageW - 14,
         align: 'right',
       });
 
     // Metadata Box
-    const metaY = 114;
-    doc.roundedRect(40, metaY, pageW, 66, 6).fillAndStroke('#FAF5EC', '#E5D8C5');
-    doc.fillColor('#231A15').font('Bold').fontSize(9);
-    doc.text(`Quote #: ${quote.quote_number} (v${quote.version || 1})`, 52, metaY + 10);
-    doc.text(`Client: ${quote.client_name || 'Corporate Client'}`, 52, metaY + 26);
+    const metaY = 106;
+    doc.roundedRect(40, metaY, pageW, 62, 6).fillAndStroke('#FAF5EC', '#E5D8C5');
+    doc.fillColor('#231A15').font('Bold').fontSize(8.8);
+    doc.text(`Quote #: ${quote.quote_number} (v${quote.version || 1})`, 52, metaY + 9);
+    doc.text(`Client: ${quote.client_name || 'Corporate Client'}`, 52, metaY + 25);
     doc.text(
-      `Recipient Type: ${quote.recipient_type === 'client' ? 'Business Client' : 'Employee'}`,
+      `Recipient: ${quote.recipient_type === 'client' ? 'Business Client (194R check)' : 'Employee (Perquisite check)'}`,
       52,
-      metaY + 42
+      metaY + 41
     );
 
-    doc.font('Body').fontSize(9);
-    doc.text(`Issue Date: ${formatDateIndia(issueDate)}`, 315, metaY + 10);
-    doc.text(`Valid For: ${validityDays} days from issue`, 315, metaY + 26);
+    doc.font('Body').fontSize(8.8);
+    doc.text(`Issue Date: ${formatDateIndia(issueDate)}`, 315, metaY + 9);
+    doc.text(`Valid For: ${validityDays} days from issue`, 315, metaY + 25);
     doc.text(
       `Destination: ${pricing.destination_state || 'Tamil Nadu'} (${quote.quantity} hampers)`,
       315,
-      metaY + 42
+      metaY + 41
     );
 
     // Itemized Table Header
-    let y = metaY + 82;
+    let y = metaY + 74;
     doc.rect(40, y, pageW, 22).fill('#C45C3E');
-    doc.fillColor('#FFFFFF').font('Bold').fontSize(8.2);
-    doc.text('Product & Artisan Group', 48, y + 6, { width: 200 });
-    doc.text('HSN', 252, y + 6, { width: 42 });
-    doc.text('Qty/Box', 296, y + 6, { width: 44, align: 'right' });
-    doc.text('Unit Price', 344, y + 6, { width: 62, align: 'right' });
-    doc.text('Total Qty', 410, y + 6, { width: 48, align: 'right' });
-    doc.text('Line Total', 462, y + 6, { width: 85, align: 'right' });
-    y += 24;
+    doc.fillColor('#FFFFFF').font('Bold').fontSize(7.8);
+    doc.text('Product & Artisan Group', 46, y + 7, { width: 174 });
+    doc.text('HSN', 222, y + 7, { width: 34 });
+    doc.text('Slab / GST', 258, y + 7, { width: 64 });
+    doc.text('Box', 324, y + 7, { width: 26, align: 'right' });
+    doc.text('Unit Price', 354, y + 7, { width: 62, align: 'right' });
+    doc.text('Tot Qty', 420, y + 7, { width: 42, align: 'right' });
+    doc.text('Line Total', 466, y + 7, { width: 82, align: 'right' });
+    y += 23;
 
     const items = Array.isArray(quote.items) ? quote.items : [];
     items.forEach((item, idx) => {
-      const rowH = 30;
+      const rowH = 29;
       if (idx % 2 === 1) {
         doc.rect(40, y, pageW, rowH).fill('#FBF7F0');
       }
       const lineTotalPaise =
         (item.unit_price_paise || 0) * (item.qty_per_hamper || 1) * (quote.quantity || 1);
 
-      doc.fillColor('#231A15').font('Bold').fontSize(8.3).text(item.name, 48, y + 4, {
-        width: 200,
+      const basePrice = item.base_price_paise || item.unit_price_paise;
+      let slabLabel = `Base · ${item.gst_rate}%`;
+      if (item.admin_price_override) {
+        slabLabel = `Admin · ${item.gst_rate}%`;
+      } else if (basePrice > item.unit_price_paise) {
+        const pctOff = Math.round(((basePrice - item.unit_price_paise) / basePrice) * 100);
+        slabLabel = `Slab -${pctOff}% · ${item.gst_rate}%`;
+      }
+
+      doc.fillColor('#231A15').font('Bold').fontSize(8).text(item.name, 46, y + 4, {
+        width: 174,
         ellipsis: true,
       });
       doc
         .fillColor('#4A3B32')
         .font('Body')
-        .fontSize(7.5)
-        .text(`${item.artisan_group} · GST ${item.gst_rate}%`, 48, y + 16, { width: 200 });
+        .fontSize(7.1)
+        .text(`${item.artisan_group}`, 46, y + 16, { width: 174, ellipsis: true });
 
-      doc.fillColor('#231A15').font('Body').fontSize(8.3);
-      doc.text(String(item.hsn || '-'), 252, y + 9, { width: 42 });
-      doc.text(String(item.qty_per_hamper || 1), 296, y + 9, { width: 44, align: 'right' });
-      doc.text(formatPaiseINR(item.unit_price_paise), 344, y + 9, { width: 62, align: 'right' });
-      doc.text(String((item.qty_per_hamper || 1) * (quote.quantity || 1)), 410, y + 9, {
-        width: 48,
+      doc.fillColor('#231A15').font('Body').fontSize(7.8);
+      doc.text(String(item.hsn || '-'), 222, y + 9, { width: 34 });
+      doc.text(slabLabel, 258, y + 9, { width: 64 });
+      doc.text(String(item.qty_per_hamper || 1), 324, y + 9, { width: 26, align: 'right' });
+      doc.text(formatPaiseINR(item.unit_price_paise), 354, y + 9, { width: 62, align: 'right' });
+      doc.text(String((item.qty_per_hamper || 1) * (quote.quantity || 1)), 420, y + 9, {
+        width: 42,
         align: 'right',
       });
-      doc.font('Bold').text(formatPaiseINR(lineTotalPaise), 462, y + 9, {
-        width: 85,
+      doc.font('Bold').text(formatPaiseINR(lineTotalPaise), 466, y + 9, {
+        width: 82,
         align: 'right',
       });
 
@@ -150,16 +199,36 @@ async function generateQuotePdfBuffer(quote, settings) {
     });
 
     doc.moveTo(40, y + 2).lineTo(40 + pageW, y + 2).stroke('#D8C8B4');
-    y += 12;
+    y += 10;
 
     // Cost & Tax Summary Box (Left) + Delivery & ESG Box (Right)
     const boxTop = y;
     const leftW = 278;
-    const rightX = 40 + leftW + 14;
-    const rightW = pageW - leftW - 14;
+    const rightX = 40 + leftW + 12;
+    const rightW = pageW - leftW - 12;
 
-    // Left: Cost & Tax Breakdown
-    doc.roundedRect(40, boxTop, leftW, 186, 6).fillAndStroke('#FAF5EC', '#E5D8C5');
+    const complianceLines = [
+      `GST Mode: ${String(pricing.gst_mode || 'bundled').toUpperCase()} — subject to GST professional review.`,
+    ];
+    if (pricing.tax_optimization?.has_mixed_gst_trap && pricing.tax_optimization?.total_tax_savings_paise > 0) {
+      complianceLines.push(
+        `Mixed-GST Alert: Itemised HSN saves ${formatPaiseINR(pricing.tax_optimization.total_tax_savings_paise)}.`
+      );
+    }
+    if (pricing.compliance?.employee_perquisite_alert) {
+      complianceLines.push(
+        'Employee Tax: Exceeds ₹5,000 income-tax perquisite limit (GST ₹50,000/yr gift threshold is separate).'
+      );
+    }
+    if (pricing.compliance?.client_tds_194r_alert) {
+      complianceLines.push(
+        'Client Tax: Exceeds ₹20,000 Sec 194R threshold (10% TDS advisory applies).'
+      );
+    }
+
+    const leftBoxH = 172 + complianceLines.length * 11;
+
+    doc.roundedRect(40, boxTop, leftW, leftBoxH, 6).fillAndStroke('#FAF5EC', '#E5D8C5');
     doc.fillColor('#1E4D3B').font('Bold').fontSize(9.5).text('Cost & GST Summary', 52, boxTop + 10);
 
     const rows = [
@@ -192,53 +261,54 @@ async function generateQuotePdfBuffer(quote, settings) {
     }
     rows.push(['Final Unit Price (incl. GST)', formatPaiseINR(pricing.final_unit_paise)]);
 
-    let ry = boxTop + 28;
+    let ry = boxTop + 26;
     rows.forEach(([label, val], idx) => {
       const isStrong = idx === 4 || idx === 6;
       doc
         .fillColor('#352922')
         .font(isStrong ? 'Bold' : 'Body')
-        .fontSize(8)
+        .fontSize(7.8)
         .text(label, 52, ry, { width: 155 });
       doc
         .fillColor('#231A15')
         .font('Bold')
-        .fontSize(8)
+        .fontSize(7.8)
         .text(val, 206, ry, { width: 100, align: 'right' });
-      ry += 16;
+      ry += 15;
     });
 
     // Grand Total highlight strip
-    doc.rect(48, boxTop + 142, leftW - 16, 22).fill('#1E4D3B');
-    doc.fillColor('#FAF5EC').font('Bold').fontSize(9.5).text(
+    const grandY = boxTop + 134;
+    doc.rect(48, grandY, leftW - 16, 22).fill('#1E4D3B');
+    doc.fillColor('#FAF5EC').font('Bold').fontSize(9.2).text(
       `GRAND TOTAL (${quote.quantity} hampers)`,
       56,
-      boxTop + 148
+      grandY + 6
     );
-    doc.text(formatPaiseINR(pricing.grand_total_paise), 48, boxTop + 148, {
+    doc.text(formatPaiseINR(pricing.grand_total_paise), 48, grandY + 6, {
       width: leftW - 24,
       align: 'right',
     });
 
-    doc
-      .fillColor('#4A3B32')
-      .font('Body')
-      .fontSize(6.8)
-      .text(
-        `GST Mode: ${String(pricing.gst_mode || 'bundled').toUpperCase()} — subject to confirmation by a GST professional.`,
-        52,
-        boxTop + 169,
-        { width: leftW - 24 }
-      );
+    let noteY = grandY + 28;
+    complianceLines.forEach((line) => {
+      doc
+        .fillColor('#4A3B32')
+        .font('Body')
+        .fontSize(6.6)
+        .text(line, 52, noteY, { width: leftW - 24 });
+      noteY += 11;
+    });
 
     // Right Top: Delivery & Split Schedule
-    doc.roundedRect(rightX, boxTop, rightW, 92, 6).fillAndStroke('#FBF7F0', '#E5D8C5');
+    const splitBoxH = quote.split_delivery?.split_recommended ? 114 : 90;
+    doc.roundedRect(rightX, boxTop, rightW, splitBoxH, 6).fillAndStroke('#FBF7F0', '#E5D8C5');
     doc
       .fillColor('#1E4D3B')
       .font('Bold')
       .fontSize(9.5)
-      .text('Delivery Schedule', rightX + 10, boxTop + 10);
-    doc.fillColor('#231A15').font('Body').fontSize(8);
+      .text('Delivery & Split Schedule', rightX + 10, boxTop + 10);
+    doc.fillColor('#231A15').font('Body').fontSize(7.8);
     doc.text(
       `Lead Time: ${delivery.total_working_days || 0} working days (Prod ${
         delivery.production_days || 0
@@ -250,28 +320,37 @@ async function generateQuotePdfBuffer(quote, settings) {
       { width: rightW - 20 }
     );
     if (quote.split_delivery?.split_recommended) {
+      const sp = quote.split_delivery;
       doc
         .fillColor('#8F3B24')
         .font('Bold')
-        .fontSize(7.6)
+        .fontSize(7.4)
         .text(
-          `Split Note: ${quote.split_delivery.on_time_qty} units in ${quote.split_delivery.on_time_days}d + ${quote.split_delivery.remaining_qty} units in Batch 2.`,
+          `Split Plan (${sp.total_requested_qty || quote.quantity + sp.remaining_qty} total): Batch 1 = ${sp.on_time_qty} units in ${sp.on_time_days}d (${formatPaiseINR(
+            sp.batch1_total_paise ?? sp.batch1_pricing?.grand_total_paise
+          )}) + Batch 2 = ${sp.remaining_qty} units in ${sp.remaining_days}d (${formatPaiseINR(
+            sp.batch2_total_paise ?? sp.batch2_pricing?.grand_total_paise
+          )}) | Combined: ${formatPaiseINR(sp.combined_total_paise)}.`,
           rightX + 10,
-          boxTop + 56,
+          boxTop + 54,
           { width: rightW - 20 }
         );
     }
     doc
       .fillColor('#4A3B32')
       .font('Body')
-      .fontSize(7.2)
-      .text('All timelines in working days (excluding Sundays & public holidays).', rightX + 10, boxTop + 74, {
-        width: rightW - 20,
-      });
+      .fontSize(7)
+      .text(
+        'All timelines in working days (excluding Sundays & public holidays).',
+        rightX + 10,
+        boxTop + splitBoxH - 16,
+        { width: rightW - 20 }
+      );
 
     // Right Bottom: ESG & Artisan Impact Box
-    const esgY = boxTop + 100;
-    doc.roundedRect(rightX, esgY, rightW, 86, 6).fillAndStroke('#EEF5F1', '#B8D4C4');
+    const esgY = boxTop + splitBoxH + 8;
+    const esgH = Math.max(76, leftBoxH - splitBoxH - 8);
+    doc.roundedRect(rightX, esgY, rightW, esgH, 6).fillAndStroke('#EEF5F1', '#B8D4C4');
     doc
       .fillColor('#1E4D3B')
       .font('Bold')
@@ -280,50 +359,74 @@ async function generateQuotePdfBuffer(quote, settings) {
     doc
       .fillColor('#143628')
       .font('Bold')
-      .fontSize(8.2)
+      .fontSize(8)
       .text(
         `Estimated plastic avoided: ${impact.total_plastic_avoided_kg || 0} kg\nEstimated artisan hours supported: ${
           impact.total_artisan_hours || 0
         } hrs`,
         rightX + 10,
-        esgY + 28,
+        esgY + 27,
         { width: rightW - 20 }
       );
     doc
       .fillColor('#245943')
       .font('Body')
-      .fontSize(7)
+      .fontSize(6.8)
       .text(
         'Figures are transparent estimates based on catalog sustainability benchmarks.',
         rightX + 10,
-        esgY + 60,
+        esgY + esgH - 22,
         { width: rightW - 20 }
       );
 
-    // QR Code Footer Section
-    const qrSectionY = boxTop + 202;
-    doc.roundedRect(40, qrSectionY, pageW, 92, 6).fillAndStroke('#FAF5EC', '#E5D8C5');
-    doc.image(qrBuffer, 52, qrSectionY + 8, { width: 76, height: 76 });
+    // QR Code & Approved Logo Proof Footer Section
+    const qrSectionY = boxTop + Math.max(leftBoxH, splitBoxH + 8 + esgH) + 12;
+    doc.roundedRect(40, qrSectionY, pageW, 90, 6).fillAndStroke('#FAF5EC', '#E5D8C5');
+    doc.image(qrBuffer, 50, qrSectionY + 7, { width: 76, height: 76 });
+
+    const textColW = logoBuffer ? pageW - 236 : pageW - 114;
     doc
       .fillColor('#1E4D3B')
       .font('Bold')
-      .fontSize(10.5)
-      .text('Scan for Artisan Impact Passport & Online Quote Approval', 142, qrSectionY + 14);
+      .fontSize(10)
+      .text('Scan for Artisan Impact Passport & Approval', 136, qrSectionY + 12, {
+        width: textColW,
+      });
     doc
       .fillColor('#352922')
       .font('Body')
-      .fontSize(8.2)
+      .fontSize(7.8)
       .text(
-        'Share this QR code or URL with Finance, Brand, and Procurement stakeholders to verify Tamil Nadu artisan stories, GST calculations, and approve or request revisions online:',
-        142,
-        qrSectionY + 32,
-        { width: pageW - 116 }
+        'Share this QR code or link with Finance, Brand & Procurement to verify Tamil Nadu artisan stories, GST calculations, and approve or request revisions online:',
+        136,
+        qrSectionY + 28,
+        { width: textColW }
       );
     doc
       .fillColor('#AE4B2F')
       .font('Bold')
-      .fontSize(8)
-      .text(impactUrl, 142, qrSectionY + 68, { width: pageW - 116 });
+      .fontSize(7.4)
+      .text(impactUrl, 136, qrSectionY + 66, { width: textColW });
+
+    if (logoBuffer) {
+      const logoBoxX = 40 + pageW - 118;
+      doc
+        .roundedRect(logoBoxX, qrSectionY + 8, 108, 74, 4)
+        .fillAndStroke('#FFFFFF', '#D8C8B4');
+      doc
+        .fillColor('#1E4D3B')
+        .font('Bold')
+        .fontSize(6.8)
+        .text('BRANDING LOGO PROOF', logoBoxX + 6, qrSectionY + 13, {
+          width: 96,
+          align: 'center',
+        });
+      doc.image(logoBuffer, logoBoxX + 10, qrSectionY + 24, {
+        fit: [88, 50],
+        align: 'center',
+        valign: 'center',
+      });
+    }
 
     doc.end();
   });

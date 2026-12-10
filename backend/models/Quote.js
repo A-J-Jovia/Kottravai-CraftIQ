@@ -27,6 +27,10 @@ const quoteItemSnapshotSchema = new mongoose.Schema(
       required: true,
       validate: integerPaiseValidator,
     },
+    base_price_paise: {
+      type: Number,
+      default: 0,
+    },
     gst_rate: {
       type: Number,
       required: true,
@@ -152,6 +156,10 @@ const quoteSchema = new mongoose.Schema({
   releasedAt: {
     type: Date,
     default: null,
+  },
+  stock_reserved: {
+    type: Boolean,
+    default: false,
   },
   version: {
     type: Number,

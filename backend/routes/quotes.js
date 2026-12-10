@@ -30,6 +30,14 @@ const ORDER_MILESTONE_STATUSES = [
   'Dispatched',
 ];
 
+const ACTIVE_LOCKED_STATUSES = new Set([
+  'Approved',
+  'PO Received',
+  'Logo Proof Approved',
+  'In Production',
+  'Dispatched',
+]);
+
 function generateQuoteNumber() {
   const now = new Date();
   const y = now.getFullYear().toString().slice(-2);
@@ -51,6 +59,102 @@ async function loadQuoteEngineContext(productIds) {
     throw new Error('Settings not initialized. Run seed first.');
   }
   return { products, settings, brandingOptions, priceSlabs };
+}
+
+function buildSplitMetadata({
+  existingSplit,
+  selectedItems,
+  qtyNum,
+  deadlineNum,
+  normBranding,
+  destState,
+  recType,
+  settings,
+  brandingOptions,
+  priceSlabs,
+}) {
+  const totalRequested = Number(existingSplit?.total_requested_qty || 0);
+  if (totalRequested > qtyNum) {
+    const remainingQty = totalRequested - qtyNum;
+    const batch1Delivery = calculateDeliveryDays({
+      items: selectedItems,
+      quantity: qtyNum,
+      brandingMethod: normBranding,
+      settings,
+      brandingOptions,
+    });
+    const batch2Items = selectedItems.map((item) => {
+      const consumed = qtyNum * (item.qty_per_hamper || 1);
+      return { ...item, stock: Math.max(0, (item.stock || 0) - consumed) };
+    });
+    const batch2Delivery = calculateDeliveryDays({
+      items: batch2Items,
+      quantity: remainingQty,
+      brandingMethod: normBranding,
+      settings,
+      brandingOptions,
+    });
+    const batch1Pricing = calculateBudgetAndTax({
+      items: selectedItems,
+      quantity: qtyNum,
+      brandingMethod: normBranding,
+      destinationState: destState,
+      recipientType: recType,
+      settings,
+      brandingOptions,
+      priceSlabs,
+    });
+    const batch2Pricing = calculateBudgetAndTax({
+      items: selectedItems,
+      quantity: remainingQty,
+      brandingMethod: normBranding,
+      destinationState: destState,
+      recipientType: recType,
+      settings,
+      brandingOptions,
+      priceSlabs,
+    });
+    return {
+      split_recommended: true,
+      total_requested_qty: totalRequested,
+      on_time_qty: qtyNum,
+      on_time_days: batch1Delivery.total_working_days,
+      remaining_qty: remainingQty,
+      remaining_days: batch2Delivery.total_working_days,
+      batch2_days: batch2Delivery.total_working_days,
+      batch1_pricing: batch1Pricing,
+      batch2_pricing: batch2Pricing,
+      batch1_total_paise: batch1Pricing.grand_total_paise,
+      batch2_total_paise: batch2Pricing.grand_total_paise,
+      combined_total_paise:
+        batch1Pricing.grand_total_paise + batch2Pricing.grand_total_paise,
+    };
+  }
+
+  if (deadlineNum) {
+    const autoSplit = calculateSplitDelivery({
+      items: selectedItems,
+      quantity: qtyNum,
+      deadlineDays: deadlineNum,
+      brandingMethod: normBranding,
+      destinationState: destState,
+      recipientType: recType,
+      settings,
+      brandingOptions,
+      priceSlabs,
+    });
+    if (autoSplit.split_recommended) {
+      return {
+        ...autoSplit,
+        total_requested_qty: qtyNum,
+        batch2_days: autoSplit.remaining_days,
+        batch1_total_paise: autoSplit.batch1_pricing.grand_total_paise,
+        batch2_total_paise: autoSplit.batch2_pricing.grand_total_paise,
+      };
+    }
+  }
+
+  return null;
 }
 
 router.get('/', async (req, res) => {
@@ -77,6 +181,7 @@ router.post('/', async (req, res) => {
       destination_state = 'Tamil Nadu',
       deadline_days = null,
       logo_url = '',
+      split_delivery = null,
     } = req.body || {};
 
     if (!Array.isArray(product_ids) || product_ids.length === 0) {
@@ -123,20 +228,18 @@ router.post('/', async (req, res) => {
     });
 
     const deadlineNum = deadline_days != null ? Number(deadline_days) : null;
-    const split =
-      deadlineNum && delivery.total_working_days > deadlineNum
-        ? calculateSplitDelivery({
-            items: selectedItems,
-            quantity: qtyNum,
-            deadlineDays: deadlineNum,
-            brandingMethod: normBranding,
-            destinationState: destState,
-            recipientType: recType,
-            settings,
-            brandingOptions,
-            priceSlabs,
-          })
-        : null;
+    const split = buildSplitMetadata({
+      existingSplit: split_delivery,
+      selectedItems,
+      qtyNum,
+      deadlineNum,
+      normBranding,
+      destState,
+      recType,
+      settings,
+      brandingOptions,
+      priceSlabs,
+    });
 
     const impact = calculateImpactSummary(selectedItems, qtyNum);
 
@@ -145,6 +248,7 @@ router.post('/', async (req, res) => {
       name: item.name,
       qty_per_hamper: 1,
       unit_price_paise: getUnitPricePaise(item, qtyNum, priceSlabs),
+      base_price_paise: item.price_paise,
       gst_rate: item.gst_rate,
       hsn: item.hsn,
       artisan_group: item.artisan_group,
@@ -195,7 +299,6 @@ router.get('/:id', async (req, res) => {
       return res.status(404).json({ error: 'Quote not found' });
     }
 
-    // Enrich missing artisan_story from live Product records for Impact Passport
     const productIds = (quote.items || []).map((i) => i.product_id).filter(Boolean);
     if (productIds.length > 0) {
       const liveProds = await Product.find({ _id: { $in: productIds } })
@@ -226,7 +329,13 @@ router.put('/:id', adminAuth, async (req, res) => {
       return res.status(404).json({ error: 'Quote not found' });
     }
 
-    const { quantity, recipient_type, items: itemOverrides, client_name } = req.body || {};
+    const {
+      quantity,
+      recipient_type,
+      items: itemOverrides,
+      client_name,
+      sync_catalog_prices = false,
+    } = req.body || {};
 
     if (client_name != null && String(client_name).trim()) {
       quote.client_name = String(client_name).trim();
@@ -248,7 +357,7 @@ router.put('/:id', adminAuth, async (req, res) => {
     const productMap = new Map(products.map((p) => [String(p._id), p]));
 
     const overrideMap = new Map();
-    if (Array.isArray(itemOverrides)) {
+    if (!sync_catalog_prices && Array.isArray(itemOverrides)) {
       for (const ov of itemOverrides) {
         if (ov.product_id && ov.unit_price_paise != null) {
           overrideMap.set(String(ov.product_id), Math.round(Number(ov.unit_price_paise)));
@@ -259,10 +368,15 @@ router.put('/:id', adminAuth, async (req, res) => {
     const evalItems = quote.items.map((snap) => {
       const live = productMap.get(String(snap.product_id));
       const pid = String(snap.product_id);
-      const hasNewOverride = overrideMap.has(pid);
-      const unitPricePaise = hasNewOverride
-        ? overrideMap.get(pid)
-        : snap.admin_price_override
+      const overrideVal = overrideMap.get(pid);
+      const changedExplicitly =
+        !sync_catalog_prices && overrideVal != null && overrideVal !== snap.unit_price_paise;
+      const keepExistingOverride = !sync_catalog_prices && Boolean(snap.admin_price_override);
+
+      const useOverride = changedExplicitly || keepExistingOverride;
+      const unitPricePaise = changedExplicitly
+        ? overrideVal
+        : keepExistingOverride
         ? snap.unit_price_paise
         : live
         ? getUnitPricePaise(live, quote.quantity, priceSlabs)
@@ -275,7 +389,8 @@ router.put('/:id', adminAuth, async (req, res) => {
         qty_per_hamper: snap.qty_per_hamper || 1,
         unit_price_paise: unitPricePaise,
         price_paise: unitPricePaise,
-        admin_price_override: hasNewOverride || Boolean(snap.admin_price_override),
+        base_price_paise: live?.price_paise ?? snap.base_price_paise ?? unitPricePaise,
+        admin_price_override: useOverride,
         gst_rate: live?.gst_rate ?? snap.gst_rate,
         hsn: live?.hsn ?? snap.hsn,
         artisan_group: live?.artisan_group ?? snap.artisan_group,
@@ -309,11 +424,25 @@ router.put('/:id', adminAuth, async (req, res) => {
       priceSlabs,
     });
 
+    const split = buildSplitMetadata({
+      existingSplit: quote.split_delivery,
+      selectedItems: evalItems,
+      qtyNum: quote.quantity,
+      deadlineNum,
+      normBranding,
+      destState,
+      recType: quote.recipient_type,
+      settings,
+      brandingOptions,
+      priceSlabs,
+    });
+
     quote.items = evalItems.map((item) => ({
       product_id: item._id,
       name: item.name,
       qty_per_hamper: item.qty_per_hamper,
       unit_price_paise: item.unit_price_paise,
+      base_price_paise: item.base_price_paise,
       gst_rate: item.gst_rate,
       hsn: item.hsn,
       artisan_group: item.artisan_group,
@@ -327,7 +456,7 @@ router.put('/:id', adminAuth, async (req, res) => {
     quote.pricing_breakdown = evaluated.pricing;
     quote.tax_optimization = evaluated.tax_optimization;
     quote.delivery_estimate = evaluated.delivery;
-    quote.split_delivery = evaluated.split_delivery;
+    quote.split_delivery = split;
     quote.impact_summary = evaluated.impact;
     quote.version = (quote.version || 1) + 1;
 
@@ -345,6 +474,12 @@ router.post('/:id/release', adminAuth, async (req, res) => {
     const quote = await Quote.findById(req.params.id);
     if (!quote) {
       return res.status(404).json({ error: 'Quote not found' });
+    }
+
+    if (ACTIVE_LOCKED_STATUSES.has(quote.status)) {
+      return res.status(400).json({
+        error: 'Cannot re-release an active/approved order',
+      });
     }
 
     const productIds = quote.items.map((i) => i.product_id);
@@ -366,6 +501,7 @@ router.post('/:id/release', adminAuth, async (req, res) => {
         ...live,
         qty_per_hamper: snap.qty_per_hamper || 1,
         unit_price_paise: resolvedUnitPrice,
+        base_price_paise: live.price_paise,
         admin_price_override: useOverridePrice,
       };
     });
@@ -403,11 +539,29 @@ router.post('/:id/release', adminAuth, async (req, res) => {
       });
     }
 
+    const split = buildSplitMetadata({
+      existingSplit: quote.split_delivery,
+      selectedItems: liveEvalItems,
+      qtyNum: quote.quantity,
+      deadlineNum,
+      normBranding,
+      destState,
+      recType: quote.recipient_type,
+      settings,
+      brandingOptions,
+      priceSlabs,
+    });
+
+    if (quote.status === 'Released') {
+      quote.version = (quote.version || 1) + 1;
+    }
+
     quote.items = liveEvalItems.map((item) => ({
       product_id: item._id,
       name: item.name,
       qty_per_hamper: item.qty_per_hamper,
       unit_price_paise: item.unit_price_paise,
+      base_price_paise: item.base_price_paise,
       gst_rate: item.gst_rate,
       hsn: item.hsn,
       artisan_group: item.artisan_group,
@@ -421,7 +575,7 @@ router.post('/:id/release', adminAuth, async (req, res) => {
     quote.pricing_breakdown = evaluated.pricing;
     quote.tax_optimization = evaluated.tax_optimization;
     quote.delivery_estimate = evaluated.delivery;
-    quote.split_delivery = evaluated.split_delivery;
+    quote.split_delivery = split;
     quote.impact_summary = evaluated.impact;
     quote.status = 'Released';
     quote.releasedAt = new Date();
@@ -479,6 +633,19 @@ router.post('/:id/client-action', async (req, res) => {
 
     if (quote.status === 'Draft') {
       return res.status(400).json({ error: 'Draft quotes must be released by Admin before client action.' });
+    }
+
+    // Reserve/deduct inventory once upon initial approval
+    if (action === 'Approved' && !quote.stock_reserved) {
+      for (const item of quote.items || []) {
+        const qtyNeeded = (item.qty_per_hamper || 1) * quote.quantity;
+        const prod = await Product.findById(item.product_id);
+        if (prod) {
+          prod.stock = Math.max(0, (prod.stock || 0) - qtyNeeded);
+          await prod.save();
+        }
+      }
+      quote.stock_reserved = true;
     }
 
     quote.status = action;

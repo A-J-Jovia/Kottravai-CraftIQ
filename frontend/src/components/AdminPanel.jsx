@@ -17,7 +17,7 @@ import {
   SlidersHorizontal,
   Truck,
 } from 'lucide-react';
-import { formatINR } from './CatalogExplorer';
+import { formatINR, formatRupeesExact } from './CatalogExplorer';
 import { AnimatedNumber } from './MotionPrimitives';
 
 const API_BASE = import.meta.env.VITE_API_URL || '';
@@ -212,6 +212,32 @@ export default function AdminPanel({
       selectQuote(data.quote);
     } catch (err) {
       setQuoteNotice(err instanceof Error ? err.message : 'Error updating quote');
+    } finally {
+      setQuoteActionLoading(false);
+    }
+  }
+
+  async function handleSyncCatalogPrices() {
+    if (!selectedQuote) return;
+    setQuoteActionLoading(true);
+    setQuoteNotice('');
+    setReleaseBlockedReasons([]);
+    try {
+      const res = await fetch(`${API_BASE}/api/quotes/${selectedQuote._id}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify({ sync_catalog_prices: true }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Sync failed');
+      setQuoteNotice(`Synced latest catalog & slab prices (Quote v${data.quote.version}).`);
+      await fetchQuotes();
+      selectQuote(data.quote);
+    } catch (err) {
+      setQuoteNotice(err instanceof Error ? err.message : 'Sync failed');
     } finally {
       setQuoteActionLoading(false);
     }
@@ -446,7 +472,7 @@ export default function AdminPanel({
           <div className="mt-1 font-mono text-2xl font-extrabold text-emerald-950">
             <AnimatedNumber
               value={kpis.releasedValueRupees}
-              format={(n) => `₹${Math.round(n).toLocaleString('en-IN')}`}
+              format={formatRupeesExact}
             />
           </div>
         </div>
@@ -705,6 +731,19 @@ export default function AdminPanel({
                   </div>
                 </div>
 
+                {selectedQuote.split_delivery?.split_recommended && (
+                  <div className="rounded-xl border border-forest-600/25 bg-forest-50 p-3 text-xs text-forest-900">
+                    <strong>Split Delivery Schedule ({selectedQuote.split_delivery.total_requested_qty || selectedQuote.quantity + selectedQuote.split_delivery.remaining_qty} total):</strong>{' '}
+                    Batch 1: <span className="font-mono font-bold">{selectedQuote.split_delivery.on_time_qty}</span> units in{' '}
+                    <span className="font-mono font-bold">{selectedQuote.split_delivery.on_time_days}d</span> (
+                    {formatINR(selectedQuote.split_delivery.batch1_total_paise ?? selectedQuote.split_delivery.batch1_pricing?.grand_total_paise)}) + Batch 2:{' '}
+                    <span className="font-mono font-bold">{selectedQuote.split_delivery.remaining_qty}</span> units in{' '}
+                    <span className="font-mono font-bold">{selectedQuote.split_delivery.remaining_days}d</span> (
+                    {formatINR(selectedQuote.split_delivery.batch2_total_paise ?? selectedQuote.split_delivery.batch2_pricing?.grand_total_paise)}) · Combined:{' '}
+                    <strong className="font-mono">{formatINR(selectedQuote.split_delivery.combined_total_paise)}</strong>
+                  </div>
+                )}
+
                 <div className="flex flex-wrap items-center gap-3">
                   <button
                     type="button"
@@ -716,13 +755,26 @@ export default function AdminPanel({
                     Save Quote Edits (v{(selectedQuote.version || 1) + 1})
                   </button>
 
+                  <button
+                    type="button"
+                    disabled={quoteActionLoading}
+                    onClick={handleSyncCatalogPrices}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-forest-600/30 bg-forest-50 px-4 py-2.5 text-xs font-bold text-forest-800 hover:bg-forest-100"
+                  >
+                    <RefreshCw className="h-4 w-4" />
+                    Sync Latest Catalog Prices
+                  </button>
+
                   <motion.button
                     type="button"
                     whileHover={{ scale: 1.01 }}
                     whileTap={{ scale: 0.98 }}
-                    disabled={quoteActionLoading}
+                    disabled={
+                      quoteActionLoading ||
+                      ['Approved', 'PO Received', 'Logo Proof Approved', 'In Production', 'Dispatched'].includes(selectedQuote.status)
+                    }
                     onClick={() => handleReleaseQuote(false)}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-forest-800 px-5 py-2.5 text-xs font-bold text-cream-50 shadow-sm hover:bg-forest-900"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-forest-800 px-5 py-2.5 text-xs font-bold text-cream-50 shadow-sm hover:bg-forest-900 disabled:opacity-45"
                   >
                     <ShieldCheck className="h-4 w-4" />
                     Re-Check &amp; Release Quote

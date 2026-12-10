@@ -300,11 +300,13 @@ function selectHamperOptions({
             budgetIncludesGst: budget_includes_gst,
             deadlineDays: deadline_days,
           }),
-          items: chosen.items.map((item) => ({
+          items: chosen.items.map((item, idx) => ({
             product_id: item._id ? String(item._id) : undefined,
             name: item.name,
             category: item.category,
             price_paise: item.price_paise,
+            unit_price_paise:
+              chosen.pricing?.item_breakdown?.[idx]?.unit_price_paise ?? item.price_paise,
             gst_rate: item.gst_rate,
             hsn: item.hsn,
             stock: item.stock,

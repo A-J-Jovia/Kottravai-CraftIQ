@@ -23,7 +23,7 @@ import {
 } from 'lucide-react';
 import LogoMockupCanvas from './LogoMockupCanvas';
 import ProductArtwork from './ProductArtwork';
-import { formatINR } from './CatalogExplorer';
+import { formatINR, formatRupeesExact } from './CatalogExplorer';
 import {
   AnimatedNumber,
   StaggerCard,
@@ -39,7 +39,7 @@ const PRESET_BRIEFS = [
     title: '500 New Year Executive Hampers',
     units: '500 units · 18d',
     budget: 'Max ₹1,450 incl. GST',
-    text: '500 New Year hampers, max ₹1,450 each including GST and engraving, delivery in 18 days to Maharashtra.',
+    text: '500 New Year hampers, max ₹1,450 each including GST and engraving, mix of Drinkware and Desk items, delivery in 18 days to Maharashtra.',
   },
   {
     badge: 'On-Time Eco Mix',
@@ -120,8 +120,7 @@ const PIPELINE_STAGES = [
   },
 ];
 
-const formatRupeesCompact = (n) =>
-  `₹${Math.round(n).toLocaleString('en-IN')}`;
+const formatRupeesCompact = formatRupeesExact;
 
 export default function BuyerFlow({
   products = [],
@@ -291,6 +290,9 @@ export default function BuyerFlow({
       on_time_days: split.on_time_days,
       remaining_qty: split.remaining_qty,
       remaining_days: split.remaining_days,
+      batch1_total_paise: split.batch1_pricing?.grand_total_paise,
+      batch2_total_paise: split.batch2_pricing?.grand_total_paise,
+      combined_total_paise: split.combined_total_paise,
       proposal_text: split.proposal_text,
     });
     setTimeout(async () => {
@@ -430,6 +432,9 @@ export default function BuyerFlow({
           destination_state: reqs.destination_state,
           deadline_days: reqs.deadline_days ? Number(reqs.deadline_days) : null,
           logo_url: logoUrl,
+          split_delivery: splitBanner
+            ? { total_requested_qty: splitBanner.original_qty }
+            : null,
         }),
       });
       const data = await res.json();
@@ -1088,9 +1093,19 @@ export default function BuyerFlow({
                                   {item.artisan_group} · GST {item.gst_rate}%
                                 </div>
                               </div>
-                              <span className="shrink-0 font-mono text-xs font-bold text-terracotta-700">
-                                {formatINR(item.price_paise)}
-                              </span>
+                              <div className="shrink-0 text-right font-mono text-xs font-bold text-terracotta-700">
+                                {item.unit_price_paise != null &&
+                                item.unit_price_paise < item.price_paise ? (
+                                  <>
+                                    <span className="mr-1 text-[10px] font-normal text-bark-700 line-through">
+                                      {formatINR(item.price_paise)}
+                                    </span>
+                                    <span>{formatINR(item.unit_price_paise)}</span>
+                                  </>
+                                ) : (
+                                  <span>{formatINR(item.unit_price_paise ?? item.price_paise)}</span>
+                                )}
+                              </div>
                             </div>
                           ))}
                         </div>
@@ -1357,7 +1372,14 @@ export default function BuyerFlow({
                   </div>
 
                   <AnimatePresence initial={false}>
-                    {(builderCheck?.items || []).map((item) => (
+                    {(builderCheck?.items || []).map((item) => {
+                      const breakdownMatch = builderCheck?.pricing?.item_breakdown?.find(
+                        (b) => String(b.product_id) === String(item._id)
+                      );
+                      const activeUnitPricePaise =
+                        breakdownMatch?.unit_price_paise ?? item.price_paise;
+                      const hasSlabDiscount = activeUnitPricePaise < item.price_paise;
+                      return (
                       <motion.div
                         key={item._id}
                         layout
@@ -1380,12 +1402,22 @@ export default function BuyerFlow({
                             <div className="text-[11px] text-bark-700">
                               {item.artisan_group} · GST {item.gst_rate}% · HSN{' '}
                               <span className="font-mono">{item.hsn}</span> · {item.size_units}u
+                              {hasSlabDiscount && (
+                                <span className="ml-1.5 font-semibold text-forest-700">
+                                  (Volume slab applied)
+                                </span>
+                              )}
                             </div>
                           </div>
                         </div>
                         <div className="flex shrink-0 items-center gap-3">
                           <span className="font-mono font-bold text-terracotta-600">
-                            {formatINR(item.price_paise)}
+                            {hasSlabDiscount && (
+                              <span className="mr-1.5 text-[11px] font-normal text-bark-700 line-through">
+                                {formatINR(item.price_paise)}
+                              </span>
+                            )}
+                            {formatINR(activeUnitPricePaise)}
                           </span>
                           <button
                             type="button"
@@ -1398,7 +1430,8 @@ export default function BuyerFlow({
                           </button>
                         </div>
                       </motion.div>
-                    ))}
+                      );
+                    })}
                   </AnimatePresence>
 
                   {builderProductIds.length < (settings?.box_max_items || 4) && (

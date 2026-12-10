@@ -445,6 +445,19 @@ export default function ImpactPassport({ quoteId = null, onSelectQuoteId, onStar
           </div>
 
           <p className="mt-3 text-[11px] text-bark-700">{pricing.gst_assumption_note}</p>
+
+          {activeQuote.split_delivery?.split_recommended && (
+            <div className="mt-3 rounded-xl border border-forest-600/25 bg-forest-50 p-3 text-xs text-forest-900">
+              <strong>Split Delivery Plan ({activeQuote.split_delivery.total_requested_qty || activeQuote.quantity + activeQuote.split_delivery.remaining_qty} units total):</strong>{' '}
+              Batch 1 = <span className="font-mono font-bold">{activeQuote.split_delivery.on_time_qty}</span> units in{' '}
+              <span className="font-mono font-bold">{activeQuote.split_delivery.on_time_days}d</span> (
+              {formatINR(activeQuote.split_delivery.batch1_total_paise ?? activeQuote.split_delivery.batch1_pricing?.grand_total_paise)}) + Batch 2 ={' '}
+              <span className="font-mono font-bold">{activeQuote.split_delivery.remaining_qty}</span> units in{' '}
+              <span className="font-mono font-bold">{activeQuote.split_delivery.remaining_days}d</span> (
+              {formatINR(activeQuote.split_delivery.batch2_total_paise ?? activeQuote.split_delivery.batch2_pricing?.grand_total_paise)}) · Combined:{' '}
+              <strong className="font-mono">{formatINR(activeQuote.split_delivery.combined_total_paise)}</strong>
+            </div>
+          )}
         </div>
 
         <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm lg:col-span-5">

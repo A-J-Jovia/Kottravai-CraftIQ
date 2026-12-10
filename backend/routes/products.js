@@ -127,15 +127,38 @@ router.put('/:id', adminAuth, async (req, res) => {
       updates.premium_score = Math.min(100, Math.max(1, Math.round(Number(updates.premium_score))));
     }
 
+    const existingProduct = await Product.findById(req.params.id).lean();
+    if (!existingProduct) {
+      return res.status(404).json({ error: 'Product not found' });
+    }
+
     const product = await Product.findByIdAndUpdate(req.params.id, updates, {
       new: true,
       runValidators: true,
     }).lean();
 
-    if (!product) {
-      return res.status(404).json({ error: 'Product not found' });
+    // Sync existing PriceSlab tiers proportionally whenever catalog price_paise changes
+    let updatedSlabs = [];
+    if (updates.price_paise !== undefined && existingProduct.price_paise > 0) {
+      const slabs = await PriceSlab.find({ product_id: req.params.id });
+      const oldPrice = existingProduct.price_paise;
+      const newPrice = updates.price_paise;
+
+      for (const slab of slabs) {
+        if (slab.unit_price_paise === oldPrice) {
+          slab.unit_price_paise = newPrice;
+        } else {
+          const scaled = Math.round((slab.unit_price_paise * newPrice) / oldPrice);
+          slab.unit_price_paise = Math.max(100, Math.round(scaled / 100) * 100);
+        }
+        await slab.save();
+        updatedSlabs.push(slab.toObject());
+      }
+    } else {
+      updatedSlabs = await PriceSlab.find({ product_id: req.params.id }).sort({ min_qty: 1 }).lean();
     }
-    return res.json({ product });
+
+    return res.json({ product: { ...product, price_slabs: updatedSlabs } });
   } catch (err) {
     console.error('PUT /api/products/:id error:', err);
     return res.status(400).json({ error: err.message || 'Failed to update product' });
