@@ -1,7 +1,12 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { fallbackParseBrief } = require('../services/briefParser');
+const {
+  fallbackParseBrief,
+  parseBriefWithAI,
+  parseSwapInstructionWithAI,
+  sanitizeAndParseGeminiJson,
+} = require('../services/briefParser');
 
 test('Fallback parser extracts all 3 demo preset briefs accurately', () => {
   const b1 = fallbackParseBrief(
@@ -45,4 +50,42 @@ test('Fallback parser detects missing fields and emits clarifying question for v
   assert.equal(vague.destination_state, null);
   assert.deepEqual(vague.missing_fields, ['quantity', 'max_budget_rupees', 'destination_state']);
   assert.ok(vague.clarifying_question && vague.clarifying_question.length > 10);
+});
+
+test('sanitizeAndParseGeminiJson strips markdown fences and extraneous wrapper text', () => {
+  const fenced = 'Here is the extracted JSON:\n```json\n{"quantity": 500, "destination_state": "Maharashtra"}\n```\nThanks!';
+  const parsed = sanitizeAndParseGeminiJson(fenced);
+  assert.equal(parsed.quantity, 500);
+  assert.equal(parsed.destination_state, 'Maharashtra');
+
+  assert.throws(() => sanitizeAndParseGeminiJson('{"quantity": '), /Unexpected end|Unterminated|Expected|No JSON/i);
+});
+
+test('parseBriefWithAI and parseSwapInstructionWithAI never throw on malformed/empty Gemini responses', async () => {
+  const prevKey = process.env.GEMINI_API_KEY;
+  const prevFetch = global.fetch;
+  process.env.GEMINI_API_KEY = 'dummy-test-key';
+  global.fetch = async () => ({
+    ok: true,
+    status: 200,
+    text: async () => '',
+  });
+
+  try {
+    const parsed = await parseBriefWithAI(
+      '500 New Year hampers, max ₹1,450 each including GST and engraving, mix of Drinkware and Desk items, delivery in 18 days to Maharashtra.'
+    );
+    assert.equal(parsed.parser_source, 'fallback');
+    assert.equal(parsed.quantity, 500);
+
+    const swap = await parseSwapInstructionWithAI('swap the journal for something under ₹300', [
+      { name: 'Seed Paper Journal', category: 'Desk', price_paise: 20000, gst_rate: 5 },
+    ]);
+    assert.equal(swap.parser_source, 'fallback');
+    assert.equal(swap.max_price_rupees, 300);
+  } finally {
+    global.fetch = prevFetch;
+    if (prevKey === undefined) delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY = prevKey;
+  }
 });

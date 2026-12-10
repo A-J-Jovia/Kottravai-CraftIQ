@@ -323,6 +323,30 @@ function fallbackParseBrief(brief) {
   );
 }
 
+function sanitizeAndParseGeminiJson(rawText) {
+  if (typeof rawText !== 'string') {
+    throw new Error('Gemini response text was not a string');
+  }
+  let cleaned = rawText
+    .trim()
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+
+  const firstBrace = cleaned.indexOf('{');
+  const lastBrace = cleaned.lastIndexOf('}');
+  if (firstBrace === -1 || lastBrace === -1 || lastBrace < firstBrace) {
+    throw new Error('No JSON object braces found in Gemini response');
+  }
+
+  cleaned = cleaned.slice(firstBrace, lastBrace + 1);
+  const parsed = JSON.parse(cleaned);
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('Gemini JSON response was not a plain object');
+  }
+  return parsed;
+}
+
 async function callGeminiJson(prompt) {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey || !apiKey.trim()) {
@@ -333,36 +357,55 @@ async function callGeminiJson(prompt) {
     apiKey.trim()
   )}`;
 
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 10000);
+  const maxAttempts = 2;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 15000);
 
-  try {
-    const response = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      signal: controller.signal,
-      body: JSON.stringify({
-        contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        generationConfig: {
-          responseMimeType: 'application/json',
-          temperature: 0.1,
-        },
-      }),
-    });
+    try {
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts: [{ text: prompt }] }],
+          generationConfig: {
+            responseMimeType: 'application/json',
+            temperature: 0.1,
+          },
+        }),
+      });
 
-    if (!response.ok) {
-      throw new Error(`Gemini API HTTP ${response.status}`);
+      const bodyText = await response.text();
+      if (!response.ok) {
+        if ((response.status === 503 || response.status === 429) && attempt < maxAttempts) {
+          await new Promise((r) => setTimeout(r, 600));
+          continue;
+        }
+        throw new Error(`Gemini API HTTP ${response.status}`);
+      }
+
+      if (!bodyText || !bodyText.trim()) {
+        throw new Error('Empty HTTP body from Gemini API');
+      }
+
+      const data = JSON.parse(bodyText);
+      const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!rawText || !rawText.trim()) {
+        throw new Error('Empty Gemini candidate text');
+      }
+
+      return sanitizeAndParseGeminiJson(rawText);
+    } catch (err) {
+      if (attempt >= maxAttempts) {
+        throw err;
+      }
+      await new Promise((r) => setTimeout(r, 400));
+    } finally {
+      clearTimeout(timeout);
     }
-
-    const data = await response.json();
-    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (!rawText) {
-      throw new Error('Empty Gemini response');
-    }
-    return JSON.parse(rawText);
-  } finally {
-    clearTimeout(timeout);
   }
+  return null;
 }
 
 async function parseBriefWithAI(brief) {
@@ -511,4 +554,5 @@ module.exports = {
   fallbackParseBrief,
   validateAndNormalizeParsed,
   parseSwapInstructionWithAI,
+  sanitizeAndParseGeminiJson,
 };

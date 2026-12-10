@@ -343,10 +343,17 @@ test('Sprint 2: Atomic stock reservation, 409 rollback, cancel restore, slabs, b
     assert.equal(multiReleaseRes.status, 200);
     const multiReleaseData = await multiReleaseRes.json();
     assert.ok(multiReleaseData.quote.pdf_url);
-    const multiPdfName = path.basename(multiReleaseData.quote.pdf_url.split('?')[0]);
-    const multiPdfDiskPath = path.join(__dirname, '..', 'uploads', 'quotes', multiPdfName);
-    createdPdfPaths.push(multiPdfDiskPath);
-    assert.equal(fs.existsSync(multiPdfDiskPath), true);
+    if (multiReleaseData.pdf?.storage === 's3') {
+      const pdfFetch = await fetch(multiReleaseData.quote.pdf_url);
+      assert.equal(pdfFetch.status, 200);
+      const pdfBytes = Buffer.from(await pdfFetch.arrayBuffer());
+      assert.equal(pdfBytes.subarray(0, 4).toString('utf8'), '%PDF');
+    } else {
+      const multiPdfName = path.basename(multiReleaseData.quote.pdf_url.split('?')[0]);
+      const multiPdfDiskPath = path.join(__dirname, '..', 'uploads', 'quotes', multiPdfName);
+      createdPdfPaths.push(multiPdfDiskPath);
+      assert.equal(fs.existsSync(multiPdfDiskPath), true);
+    }
 
     // Approve multi-tier quote -> p1 reserved for 15 + 5 = 20 units, p2 reserved for 5 units!
     const multiApproveRes = await fetch(
