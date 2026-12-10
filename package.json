@@ -1,0 +1,12 @@
+{
+  "name": "kottravai-ai-gifting",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Kottravai AI Enterprise Gifting Platform (MERN Monorepo)",
+  "scripts": {
+    "seed": "npm --prefix backend run seed",
+    "dev:backend": "npm --prefix backend run dev",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "start:backend": "npm --prefix backend start"
+  }
+}

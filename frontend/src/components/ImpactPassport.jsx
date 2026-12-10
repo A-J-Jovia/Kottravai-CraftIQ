@@ -1,0 +1,540 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { motion } from 'framer-motion';
+import {
+  AlertCircle,
+  Award,
+  CheckCircle2,
+  Clock,
+  FileDown,
+  Leaf,
+  MapPin,
+  MessageSquare,
+  QrCode,
+  ShieldCheck,
+  Sparkles,
+  Users,
+  Wand2,
+} from 'lucide-react';
+import { formatINR } from './CatalogExplorer';
+import { AnimatedNumber, StaggerCard, StaggerGrid } from './MotionPrimitives';
+
+const API_BASE = import.meta.env.VITE_API_URL || '';
+
+const SAMPLE_CERTIFICATE_QUOTE = {
+  _id: 'sample-certificate',
+  quote_number: 'KT-SAMPLE-2026',
+  version: 1,
+  status: 'Sample Certificate',
+  client_name: 'TechCorp India (Sample Preview)',
+  quantity: 375,
+  pricing_breakdown: {
+    destination_state: 'Maharashtra',
+    pre_tax_unit_paise: 133000,
+    active_gst_paise: 6650,
+    final_unit_paise: 139650,
+    grand_total_paise: 52368750,
+    tax_split: { type: 'IGST' },
+    gst_assumption_note:
+      'Sample preview illustrating bundled 5% mixed-supply IGST and Tamil Nadu artisan impact metrics.',
+  },
+  delivery_estimate: {
+    total_working_days: 18,
+  },
+  impact_summary: {
+    total_plastic_avoided_kg: 258.75,
+    total_artisan_hours: 3375,
+  },
+  items: [
+    {
+      product_id: 'sample-1',
+      name: 'Handcrafted Brass & Copper Flask',
+      hsn: '7419',
+      gst_rate: 5,
+      unit_price_paise: 60000,
+      qty_per_hamper: 1,
+      artisan_hours: 4.5,
+      artisan_group: 'Kumbakonam Metal Crafters',
+      artisan_location: 'Kumbakonam, Tamil Nadu',
+      artisan_story:
+        'Hand-spun and beaten by third-generation sthapathi metalworkers in Kumbakonam using traditional lathe and hammering techniques.',
+    },
+    {
+      product_id: 'sample-2',
+      name: 'Upcycled Banana Fiber Desk Organizer',
+      hsn: '4602',
+      gst_rate: 5,
+      unit_price_paise: 35000,
+      qty_per_hamper: 1,
+      artisan_hours: 3.0,
+      artisan_group: 'Madurai Women Weavers',
+      artisan_location: 'Madurai, Tamil Nadu',
+      artisan_story:
+        "Crafted by a 38-member women's self-help group near Madurai turning agricultural banana stem waste into durable office essentials.",
+    },
+    {
+      product_id: 'sample-3',
+      name: 'Seed Paper & Cork Executive Journal',
+      hsn: '4820',
+      gst_rate: 5,
+      unit_price_paise: 20000,
+      qty_per_hamper: 1,
+      artisan_hours: 1.5,
+      artisan_group: 'Coimbatore Eco Print Collective',
+      artisan_location: 'Coimbatore, Tamil Nadu',
+      artisan_story:
+        'Bound by hand at a zero-waste print collective in Coimbatore using cotton-rag pulp and soy-based inks.',
+    },
+  ],
+};
+
+export default function ImpactPassport({ quoteId = null, onSelectQuoteId, onStartBrief }) {
+  const [quote, setQuote] = useState(null);
+  const [recentQuotes, setRecentQuotes] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [revisionNote, setRevisionNote] = useState('');
+  const [showRevisionBox, setShowRevisionBox] = useState(false);
+  const [submittingAction, setSubmittingAction] = useState(false);
+  const [actionMessage, setActionMessage] = useState('');
+
+  async function loadPassport() {
+    setLoading(true);
+    setError('');
+    try {
+      if (!quoteId) {
+        const listRes = await fetch(`${API_BASE}/api/quotes`);
+        const listData = await listRes.json();
+        const all = listData.quotes || [];
+        setRecentQuotes(all);
+        const preferred = all.find((q) => q.status !== 'Draft') || all[0];
+        if (preferred) {
+          const detailRes = await fetch(`${API_BASE}/api/quotes/${preferred._id}`);
+          const detailData = await detailRes.json();
+          setQuote(detailData.quote);
+        } else {
+          setQuote(null);
+        }
+        return;
+      }
+
+      const [detailRes, listRes] = await Promise.all([
+        fetch(`${API_BASE}/api/quotes/${quoteId}`),
+        fetch(`${API_BASE}/api/quotes`),
+      ]);
+      const detailData = await detailRes.json();
+      if (!detailRes.ok) throw new Error(detailData.error || 'Quote not found');
+      setQuote(detailData.quote);
+
+      if (listRes.ok) {
+        const listData = await listRes.json();
+        setRecentQuotes(listData.quotes || []);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to load Artisan Impact Passport');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    loadPassport();
+  }, [quoteId]);
+
+  const isSampleMode = !quote && !loading && !error;
+  const activeQuote = quote || SAMPLE_CERTIFICATE_QUOTE;
+
+  const artisanStories = useMemo(() => {
+    if (!activeQuote?.items) return [];
+    const grouped = new Map();
+    for (const item of activeQuote.items) {
+      const key = item.artisan_group;
+      if (!grouped.has(key)) {
+        grouped.set(key, {
+          artisan_group: item.artisan_group,
+          artisan_location: item.artisan_location,
+          artisan_story: item.artisan_story,
+          items: [],
+          hours_per_hamper: 0,
+        });
+      }
+      const entry = grouped.get(key);
+      entry.items.push(item.name);
+      entry.hours_per_hamper += (item.artisan_hours || 0) * (item.qty_per_hamper || 1);
+    }
+    return [...grouped.values()];
+  }, [activeQuote]);
+
+  async function handleClientAction(action) {
+    if (!quote) return;
+    setSubmittingAction(true);
+    setActionMessage('');
+    try {
+      const res = await fetch(`${API_BASE}/api/quotes/${quote._id}/client-action`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action,
+          note: action === 'Revision Requested' ? revisionNote : 'Approved via Impact Passport link',
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Action failed');
+      setQuote((prev) => ({ ...prev, ...data.quote }));
+      setShowRevisionBox(false);
+      setActionMessage(
+        action === 'Approved'
+          ? 'Quote Approved! Kottravai operations can now advance PO & production milestones.'
+          : 'Revision request recorded and sent to Kottravai Sales.'
+      );
+    } catch (err) {
+      setActionMessage(err instanceof Error ? err.message : 'Could not record response');
+    } finally {
+      setSubmittingAction(false);
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="rounded-2xl border border-stone-200 bg-white p-10 text-center text-sm text-bark-700 shadow-sm">
+        Loading Artisan Impact Passport...
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="rounded-2xl border border-terracotta-500/40 bg-terracotta-50 p-6 text-center">
+        <AlertCircle className="mx-auto mb-2 h-7 w-7 text-terracotta-600" />
+        <p className="font-semibold text-bark-900">{error}</p>
+      </div>
+    );
+  }
+
+  const pricing = activeQuote.pricing_breakdown || {};
+  const delivery = activeQuote.delivery_estimate || {};
+  const impact = activeQuote.impact_summary || {};
+  const canClientAct = !isSampleMode && ['Released', 'Revision Requested'].includes(activeQuote.status);
+  const isApproved = !isSampleMode && ['Approved', 'PO Received', 'Logo Proof Approved', 'In Production', 'Dispatched'].includes(activeQuote.status);
+
+  return (
+    <div className="space-y-6">
+      {isSampleMode && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-terracotta-500/35 bg-terracotta-50 px-5 py-3.5 text-xs text-terracotta-950 shadow-sm">
+          <div className="flex items-center gap-2.5">
+            <Sparkles className="h-4 w-4 shrink-0 text-terracotta-600" />
+            <span>
+              <strong>Sample Kottravai Artisan Impact Certificate:</strong> No quotes are saved in the database yet. Start a brief in Buyer Studio to generate your live QR-linked Impact Passport.
+            </span>
+          </div>
+          {onStartBrief && (
+            <button
+              type="button"
+              onClick={onStartBrief}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-forest-800 px-3.5 py-1.5 text-xs font-bold text-cream-50 hover:bg-forest-900"
+            >
+              <Wand2 className="h-3.5 w-3.5" />
+              Start New Brief
+            </button>
+          )}
+        </div>
+      )}
+
+      {recentQuotes.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-stone-200 bg-white px-4 py-2.5 text-xs shadow-sm">
+          <span className="font-semibold text-bark-800">Viewing Passport for Quote:</span>
+          <select
+            value={activeQuote._id}
+            onChange={(e) => onSelectQuoteId && onSelectQuoteId(e.target.value)}
+            className="rounded-lg border border-stone-200 bg-cream-50 px-3 py-1.5 font-mono text-xs font-semibold text-bark-900"
+          >
+            {recentQuotes.map((q) => (
+              <option key={q._id} value={q._id}>
+                {q.quote_number} (v{q.version || 1}) · {q.client_name} · {q.status}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+
+      {/* Passport Hero */}
+      <section className="relative overflow-hidden rounded-2xl border border-forest-600/25 bg-gradient-to-br from-emerald-950 via-forest-800 to-forest-700 p-6 text-cream-50 shadow-md">
+        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-0.5 text-[11px] font-bold">
+                <QrCode className="h-3.5 w-3.5" />
+                Kottravai Artisan Impact Passport
+              </span>
+              <span className="rounded-full bg-terracotta-500 px-3 py-0.5 text-[11px] font-bold text-white">
+                {activeQuote.status}
+              </span>
+            </div>
+            <h2 className="mt-2.5 text-2xl font-extrabold sm:text-3xl">
+              {activeQuote.client_name} ·{' '}
+              <span className="font-mono">{activeQuote.quote_number}</span> (v
+              {activeQuote.version || 1})
+            </h2>
+            <p className="mt-1 text-xs text-emerald-100">
+              {activeQuote.quantity} handcrafted hampers · Destination: {pricing.destination_state} · Verified by Tamil Nadu Artisan Collectives
+            </p>
+          </div>
+
+          <div className="flex items-center gap-3">
+            {isApproved && (
+              <motion.div
+                initial={{ scale: 1.5, opacity: 0, rotate: -12 }}
+                animate={{ scale: 1, opacity: 1, rotate: -4 }}
+                transition={{ type: 'spring', stiffness: 320, damping: 18 }}
+                className="rounded-xl border-2 border-emerald-300 bg-emerald-500/20 px-3.5 py-2 text-center font-mono text-xs font-extrabold uppercase tracking-wider text-emerald-100"
+              >
+                CLIENT APPROVED
+              </motion.div>
+            )}
+
+            {!isSampleMode && activeQuote.pdf_url && (
+              <a
+                href={`${API_BASE}/api/quotes/${activeQuote._id}/pdf`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-terracotta-500 px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-terracotta-600"
+              >
+                <FileDown className="h-4 w-4" />
+                Download Official PDF
+              </a>
+            )}
+          </div>
+        </div>
+
+        {/* Animated ESG Impact Strip */}
+        <div className="mt-5 grid gap-3 sm:grid-cols-3">
+          <div className="rounded-xl bg-white/10 p-3.5 backdrop-blur-sm">
+            <div className="flex items-center gap-1.5 text-xs text-emerald-100">
+              <Leaf className="h-4 w-4" />
+              Estimated Plastic Avoided
+            </div>
+            <div className="mt-1 font-mono text-2xl font-extrabold">
+              <AnimatedNumber
+                value={impact.total_plastic_avoided_kg || 0}
+                format={(v) => v.toFixed(1)}
+              />{' '}
+              kg
+            </div>
+            <div className="text-[10px] text-emerald-100/80">Estimated from catalog benchmarks</div>
+          </div>
+          <div className="rounded-xl bg-white/10 p-3.5 backdrop-blur-sm">
+            <div className="flex items-center gap-1.5 text-xs text-emerald-100">
+              <Award className="h-4 w-4" />
+              Estimated Artisan Hours Funded
+            </div>
+            <div className="mt-1 font-mono text-2xl font-extrabold">
+              <AnimatedNumber
+                value={impact.total_artisan_hours || 0}
+                format={(v) => Math.round(v).toLocaleString('en-IN')}
+              />{' '}
+              hrs
+            </div>
+            <div className="text-[10px] text-emerald-100/80">
+              Across {artisanStories.length} Tamil Nadu artisan group(s)
+            </div>
+          </div>
+          <div className="rounded-xl bg-white/10 p-3.5 backdrop-blur-sm">
+            <div className="flex items-center gap-1.5 text-xs text-emerald-100">
+              <Clock className="h-4 w-4" />
+              Production &amp; Delivery Schedule
+            </div>
+            <div className="mt-1 font-mono text-2xl font-extrabold">
+              {delivery.total_working_days || 0} working days
+            </div>
+            <div className="text-[10px] text-emerald-100/80">Working days (excl. Sundays &amp; holidays)</div>
+          </div>
+        </div>
+      </section>
+
+      {/* Artisan Group Story Cards */}
+      <section className="space-y-3">
+        <h3 className="text-xl font-extrabold text-bark-900">
+          Artisan Collectives Crafting Your Hampers
+        </h3>
+        <StaggerGrid className="grid gap-4 md:grid-cols-2">
+          {artisanStories.map((group) => (
+            <StaggerCard
+              key={group.artisan_group}
+              className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <h4 className="flex items-center gap-1.5 text-base font-extrabold text-forest-800">
+                    <Users className="h-4 w-4 text-terracotta-600" />
+                    {group.artisan_group}
+                  </h4>
+                  <p className="mt-0.5 flex items-center gap-1 text-xs font-medium text-forest-700">
+                    <MapPin className="h-3.5 w-3.5" />
+                    {group.artisan_location}
+                  </p>
+                </div>
+                <span className="rounded-full bg-forest-50 px-2.5 py-0.5 font-mono text-[11px] font-bold text-forest-800 ring-1 ring-forest-600/20">
+                  Est. {Number((group.hours_per_hamper * activeQuote.quantity).toFixed(1))} hrs
+                </span>
+              </div>
+
+              <p className="mt-3 text-xs leading-relaxed text-bark-800">
+                {group.artisan_story ||
+                  'Handcrafted in small batches by skilled Tamil Nadu craftspeople using sustainable, plastic-free materials.'}
+              </p>
+
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {group.items.map((name) => (
+                  <span
+                    key={name}
+                    className="rounded-md bg-cream-50 px-2 py-0.5 text-[11px] font-semibold text-bark-900 ring-1 ring-stone-200"
+                  >
+                    {name}
+                  </span>
+                ))}
+              </div>
+            </StaggerCard>
+          ))}
+        </StaggerGrid>
+      </section>
+
+      {/* Commercial & GST Summary + Client Approval */}
+      <section className="grid gap-6 lg:grid-cols-12">
+        <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm lg:col-span-7">
+          <h3 className="flex items-center gap-1.5 text-lg font-extrabold text-bark-900">
+            <ShieldCheck className="h-5 w-5 text-forest-700" />
+            Commercial &amp; GST Summary
+          </h3>
+          <div className="mt-3 space-y-2 text-xs">
+            {(activeQuote.items || []).map((item) => (
+              <div
+                key={item.product_id}
+                className="flex items-center justify-between rounded-xl bg-cream-50/70 px-3 py-2 ring-1 ring-stone-200"
+              >
+                <div>
+                  <span className="font-bold text-bark-900">{item.name}</span>
+                  <span className="ml-2 font-mono text-[11px] text-bark-700">
+                    HSN {item.hsn} · GST {item.gst_rate}%
+                  </span>
+                </div>
+                <span className="font-mono font-bold text-terracotta-700">
+                  {formatINR(item.unit_price_paise)} / unit
+                </span>
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-4 grid grid-cols-2 gap-3 text-xs sm:grid-cols-3">
+            <div className="rounded-xl bg-cream-50 p-3 ring-1 ring-stone-200">
+              <span className="text-bark-700">Pre-Tax Unit</span>
+              <div className="mt-0.5 font-mono text-sm font-bold text-bark-900">
+                {formatINR(pricing.pre_tax_unit_paise)}
+              </div>
+            </div>
+            <div className="rounded-xl bg-cream-50 p-3 ring-1 ring-stone-200">
+              <span className="text-bark-700">{pricing.tax_split?.type || 'GST'}</span>
+              <div className="mt-0.5 font-mono text-sm font-bold text-bark-900">
+                {formatINR(pricing.active_gst_paise)} / unit
+              </div>
+            </div>
+            <div className="rounded-xl bg-terracotta-50 p-3 ring-1 ring-terracotta-500/30">
+              <span className="text-terracotta-700">Grand Total ({activeQuote.quantity})</span>
+              <div className="mt-0.5 font-mono text-sm font-extrabold text-terracotta-700">
+                {formatINR(pricing.grand_total_paise)}
+              </div>
+            </div>
+          </div>
+
+          <p className="mt-3 text-[11px] text-bark-700">{pricing.gst_assumption_note}</p>
+        </div>
+
+        <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm lg:col-span-5">
+          <h3 className="text-lg font-extrabold text-bark-900">Stakeholder Quote Sign-Off</h3>
+          <p className="mt-1 text-xs text-bark-700">
+            Current Status: <strong className="text-forest-800">{activeQuote.status}</strong>
+          </p>
+
+          {!isSampleMode && activeQuote.logo_url && (
+            <div className="mt-3 rounded-xl border border-stone-200 bg-cream-50 p-3">
+              <span className="block text-[11px] font-semibold text-bark-700">
+                Uploaded Brand Logo Proof:
+              </span>
+              <img
+                src={activeQuote.logo_url}
+                alt="Client branding logo"
+                className="mt-1.5 max-h-14 object-contain"
+              />
+            </div>
+          )}
+
+          {isSampleMode ? (
+            <div className="mt-4 rounded-xl border border-stone-200 bg-cream-50 p-4 text-xs text-bark-800">
+              Once a real quote is released by Kottravai Admin, Finance &amp; Brand stakeholders can click <strong>Approve Quote</strong> or <strong>Request Revision</strong> directly from this QR Passport URL.
+            </div>
+          ) : canClientAct ? (
+            <div className="mt-4 space-y-3">
+              <motion.button
+                type="button"
+                whileHover={{ scale: 1.01 }}
+                whileTap={{ scale: 0.98 }}
+                disabled={submittingAction}
+                onClick={() => handleClientAction('Approved')}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-forest-800 px-4 py-3 text-sm font-bold text-cream-50 shadow-sm hover:bg-forest-900"
+              >
+                <CheckCircle2 className="h-4 w-4" />
+                Approve Quote for PO &amp; Production
+              </motion.button>
+
+              <button
+                type="button"
+                onClick={() => setShowRevisionBox((v) => !v)}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-terracotta-500/40 bg-terracotta-50 px-4 py-2.5 text-xs font-bold text-terracotta-800 hover:bg-terracotta-100"
+              >
+                <MessageSquare className="h-4 w-4" />
+                Request Revision
+              </button>
+
+              {showRevisionBox && (
+                <div className="space-y-2 pt-1">
+                  <textarea
+                    rows={3}
+                    value={revisionNote}
+                    onChange={(e) => setRevisionNote(e.target.value)}
+                    placeholder="Specify requested item, budget, or branding adjustments..."
+                    className="w-full rounded-xl border border-stone-200 bg-cream-50/40 p-2.5 text-xs"
+                  />
+                  <button
+                    type="button"
+                    disabled={submittingAction || !revisionNote.trim()}
+                    onClick={() => handleClientAction('Revision Requested')}
+                    className="rounded-lg bg-terracotta-600 px-4 py-2 text-xs font-bold text-white hover:bg-terracotta-700 disabled:opacity-50"
+                  >
+                    Submit Revision Request
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : (
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96 }}
+              animate={{ opacity: 1, scale: 1 }}
+              className="mt-4 rounded-xl border border-emerald-600/30 bg-emerald-50 p-4 text-xs text-emerald-950"
+            >
+              {activeQuote.status === 'Draft' ? (
+                'This quote is currently a Draft. Once released by Kottravai Admin, Finance & Brand stakeholders can approve it here.'
+              ) : (
+                <div className="flex items-center gap-2 font-bold">
+                  <CheckCircle2 className="h-4 w-4 text-emerald-700" />
+                  Quote sign-off confirmed: "{activeQuote.status}".
+                </div>
+              )}
+            </motion.div>
+          )}
+
+          {actionMessage && (
+            <p className="mt-3 text-xs font-semibold text-forest-800">{actionMessage}</p>
+          )}
+        </div>
+      </section>
+    </div>
+  );
+}
