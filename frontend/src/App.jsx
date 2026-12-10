@@ -65,7 +65,7 @@ export default function App() {
   const [products, setProducts] = useState([]);
   const [settings, setSettings] = useState(null);
   const [brandingOptions, setBrandingOptions] = useState([]);
-  const [latestQuoteId, setLatestQuoteId] = useState(null);
+  const [latestShareToken, setLatestShareToken] = useState(null);
   const [loading, setLoading] = useState(true);
   const [catalogError, setCatalogError] = useState('');
 
@@ -79,12 +79,12 @@ export default function App() {
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
-  function navigateTo(view, quoteId = null) {
+  function navigateTo(view, shareToken = null) {
     setActiveView(view);
     if (view === 'impact') {
-      const targetId = quoteId || latestQuoteId || null;
-      setImpactQuoteId(targetId);
-      const nextPath = targetId ? `/impact/${targetId}` : '/impact';
+      const targetToken = shareToken || latestShareToken || null;
+      setImpactQuoteId(targetToken);
+      const nextPath = targetToken ? `/impact/${targetToken}` : '/impact';
       window.history.pushState({}, '', nextPath);
     } else if (view === 'admin') {
       window.history.pushState({}, '', '/admin');
@@ -101,10 +101,9 @@ export default function App() {
     setCatalogError('');
 
     try {
-      const [healthRes, productsRes, quotesRes] = await Promise.all([
+      const [healthRes, productsRes] = await Promise.all([
         fetch(`${API_BASE}/api/health`),
         fetch(`${API_BASE}/api/products`),
-        fetch(`${API_BASE}/api/quotes`),
       ]);
 
       if (!healthRes.ok) {
@@ -120,15 +119,6 @@ export default function App() {
       setProducts(productsData.products || []);
       setSettings(productsData.settings || null);
       setBrandingOptions(productsData.brandingOptions || []);
-
-      if (quotesRes.ok) {
-        const quotesData = await quotesRes.json();
-        const list = quotesData.quotes || [];
-        const preferred = list.find((q) => q.status !== 'Draft') || list[0];
-        if (preferred) {
-          setLatestQuoteId((prev) => prev || preferred._id);
-        }
-      }
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Unable to reach backend API';
       if (!health) setHealthError(message);
@@ -191,7 +181,7 @@ export default function App() {
                   type="button"
                   onClick={() =>
                     item.id === 'impact'
-                      ? navigateTo('impact', impactQuoteId || latestQuoteId)
+                      ? navigateTo('impact', impactQuoteId || latestShareToken)
                       : navigateTo(item.id)
                   }
                   className={`relative inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition ${
@@ -313,7 +303,7 @@ export default function App() {
             <BuyerFlow
               products={products}
               settings={settings}
-              onQuoteCreated={(q) => setLatestQuoteId(q._id)}
+              onQuoteCreated={(q) => setLatestShareToken(q.share_token)}
               onOpenAdmin={() => navigateTo('admin')}
             />
           )}
@@ -332,15 +322,16 @@ export default function App() {
             <AdminPanel
               products={products}
               settings={settings}
+              brandingOptions={brandingOptions}
               onDataUpdated={loadDashboard}
-              onOpenImpactPassport={(id) => navigateTo('impact', id)}
+              onOpenImpactPassport={(token) => navigateTo('impact', token)}
             />
           )}
 
           {activeView === 'impact' && (
             <ImpactPassport
-              quoteId={impactQuoteId}
-              onSelectQuoteId={(id) => navigateTo('impact', id)}
+              shareToken={impactQuoteId}
+              onOpenToken={(token) => navigateTo('impact', token)}
               onStartBrief={() => navigateTo('buyer')}
             />
           )}

@@ -61,7 +61,7 @@ async function loadLogoRasterBuffer(logoUrl) {
 
 async function generateQuotePdfBuffer(quote, settings) {
   const frontendBase = (process.env.FRONTEND_URL || 'http://localhost:5173').replace(/\/$/, '');
-  const impactUrl = `${frontendBase}/impact/${quote._id}`;
+  const impactUrl = `${frontendBase}/impact/${quote.share_token || quote._id}`;
   const [qrBuffer, logoBuffer] = await Promise.all([
     QRCode.toBuffer(impactUrl, {
       width: 140,
@@ -125,11 +125,13 @@ async function generateQuotePdfBuffer(quote, settings) {
     doc.fillColor('#231A15').font('Bold').fontSize(8.8);
     doc.text(`Quote #: ${quote.quote_number} (v${quote.version || 1})`, 52, metaY + 9);
     doc.text(`Client: ${quote.client_name || 'Corporate Client'}`, 52, metaY + 25);
-    doc.text(
-      `Recipient: ${quote.recipient_type === 'client' ? 'Business Client (194R check)' : 'Employee (Perquisite check)'}`,
-      52,
-      metaY + 41
-    );
+    const hasTiers = Array.isArray(quote.tiers) && quote.tiers.length > 0;
+    const recipientSummary = hasTiers
+      ? `Multi-Tier (${quote.tiers.map((t) => `${t.tier_label}: ${t.quantity}`).join(' + ')})`
+      : quote.recipient_type === 'client'
+        ? 'Business Client (194R check)'
+        : 'Employee (Perquisite check)';
+    doc.text(`Recipient: ${recipientSummary}`, 52, metaY + 41, { width: 255, ellipsis: true });
 
     doc.font('Body').fontSize(8.8);
     doc.text(`Issue Date: ${formatDateIndia(issueDate)}`, 315, metaY + 9);
@@ -153,14 +155,19 @@ async function generateQuotePdfBuffer(quote, settings) {
     doc.text('Line Total', 466, y + 7, { width: 82, align: 'right' });
     y += 23;
 
-    const items = Array.isArray(quote.items) ? quote.items : [];
-    items.forEach((item, idx) => {
-      const rowH = 29;
+    const hasMultiTiers = Array.isArray(quote.tiers) && quote.tiers.length > 0;
+
+    function drawTableRow(item, rowQty, idx) {
+      if (y > 740) {
+        doc.addPage();
+        y = 40;
+      }
+      const rowH = 27;
       if (idx % 2 === 1) {
         doc.rect(40, y, pageW, rowH).fill('#FBF7F0');
       }
       const lineTotalPaise =
-        (item.unit_price_paise || 0) * (item.qty_per_hamper || 1) * (quote.quantity || 1);
+        (item.unit_price_paise || 0) * (item.qty_per_hamper || 1) * (rowQty || 1);
 
       const basePrice = item.base_price_paise || item.unit_price_paise;
       let slabLabel = `Base · ${item.gst_rate}%`;
@@ -179,27 +186,72 @@ async function generateQuotePdfBuffer(quote, settings) {
         .fillColor('#4A3B32')
         .font('Body')
         .fontSize(7.1)
-        .text(`${item.artisan_group}`, 46, y + 16, { width: 174, ellipsis: true });
+        .text(`${item.artisan_group}`, 46, y + 15, { width: 174, ellipsis: true });
 
       doc.fillColor('#231A15').font('Body').fontSize(7.8);
-      doc.text(String(item.hsn || '-'), 222, y + 9, { width: 34 });
-      doc.text(slabLabel, 258, y + 9, { width: 64 });
-      doc.text(String(item.qty_per_hamper || 1), 324, y + 9, { width: 26, align: 'right' });
-      doc.text(formatPaiseINR(item.unit_price_paise), 354, y + 9, { width: 62, align: 'right' });
-      doc.text(String((item.qty_per_hamper || 1) * (quote.quantity || 1)), 420, y + 9, {
+      doc.text(String(item.hsn || '-'), 222, y + 8, { width: 34 });
+      doc.text(slabLabel, 258, y + 8, { width: 64 });
+      doc.text(String(item.qty_per_hamper || 1), 324, y + 8, { width: 26, align: 'right' });
+      doc.text(formatPaiseINR(item.unit_price_paise), 354, y + 8, { width: 62, align: 'right' });
+      doc.text(String((item.qty_per_hamper || 1) * (rowQty || 1)), 420, y + 8, {
         width: 42,
         align: 'right',
       });
-      doc.font('Bold').text(formatPaiseINR(lineTotalPaise), 466, y + 9, {
+      doc.font('Bold').text(formatPaiseINR(lineTotalPaise), 466, y + 8, {
         width: 82,
         align: 'right',
       });
 
       y += rowH;
-    });
+    }
+
+    if (hasMultiTiers) {
+      quote.tiers.forEach((tier, tIdx) => {
+        if (y > 700) {
+          doc.addPage();
+          y = 40;
+        }
+        const tierPricing = tier.pricing || {};
+        doc.rect(40, y, pageW, 19).fill('#E9DEC9');
+        doc
+          .fillColor('#1E4D3B')
+          .font('Bold')
+          .fontSize(7.8)
+          .text(
+            `TIER ${tIdx + 1}: ${tier.tier_label || `Tier ${tIdx + 1}`} · ${tier.quantity} hampers (${
+              tier.recipient_type === 'client' ? 'Business Client' : 'Employee'
+            })`,
+            46,
+            y + 5,
+            { width: 310, ellipsis: true }
+          );
+        doc
+          .fillColor('#231A15')
+          .font('Bold')
+          .fontSize(7.6)
+          .text(
+            `Unit: ${formatPaiseINR(tierPricing.final_unit_paise)} | Subtotal: ${formatPaiseINR(
+              tierPricing.grand_total_paise
+            )}`,
+            310,
+            y + 5,
+            { width: pageW - 318, align: 'right' }
+          );
+        y += 20;
+        (tier.items || []).forEach((item, idx) => drawTableRow(item, tier.quantity, idx));
+      });
+    } else {
+      const items = Array.isArray(quote.items) ? quote.items : [];
+      items.forEach((item, idx) => drawTableRow(item, quote.quantity, idx));
+    }
 
     doc.moveTo(40, y + 2).lineTo(40 + pageW, y + 2).stroke('#D8C8B4');
     y += 10;
+
+    if (y > 490) {
+      doc.addPage();
+      y = 40;
+    }
 
     // Cost & Tax Summary Box (Left) + Delivery & ESG Box (Right)
     const boxTop = y;
@@ -231,35 +283,51 @@ async function generateQuotePdfBuffer(quote, settings) {
     doc.roundedRect(40, boxTop, leftW, leftBoxH, 6).fillAndStroke('#FAF5EC', '#E5D8C5');
     doc.fillColor('#1E4D3B').font('Bold').fontSize(9.5).text('Cost & GST Summary', 52, boxTop + 10);
 
-    const rows = [
-      ['Items Subtotal (per hamper)', formatPaiseINR(pricing.items_subtotal_paise)],
-      ['Eco Packaging (per hamper)', formatPaiseINR(pricing.packaging_paise)],
-      [
-        `Branding (${pricing.branding_method || 'none'})`,
-        `${formatPaiseINR(pricing.branding_per_unit_paise)}/unit`,
-      ],
-      [
-        'Setup + Freight (allocated/unit)',
-        `${formatPaiseINR(pricing.allocated_one_time_paise)} (${formatPaiseINR(
-          (pricing.setup_fee_paise || 0) + (pricing.freight_paise || 0)
-        )} total)`,
-      ],
-      ['Pre-Tax Unit Price', formatPaiseINR(pricing.pre_tax_unit_paise)],
-    ];
-
     const taxSplit = pricing.tax_split || {};
-    if (taxSplit.type === 'CGST + SGST') {
-      rows.push([
-        `CGST + SGST (${pricing.max_gst_rate}% total)`,
-        `${formatPaiseINR(taxSplit.cgst_paise)} + ${formatPaiseINR(taxSplit.sgst_paise)}`,
-      ]);
-    } else {
-      rows.push([
-        `IGST (${pricing.max_gst_rate || 5}% inter-state)`,
-        formatPaiseINR(taxSplit.igst_paise ?? pricing.active_gst_paise),
-      ]);
-    }
-    rows.push(['Final Unit Price (incl. GST)', formatPaiseINR(pricing.final_unit_paise)]);
+    const rows = hasMultiTiers
+      ? [
+          ['Order Structure', `${quote.tiers.length} Tiers · ${quote.quantity} total hampers`],
+          ['Eco Packaging (per hamper)', formatPaiseINR(pricing.packaging_paise)],
+          [
+            `Branding (${pricing.branding_method || 'none'})`,
+            `${formatPaiseINR(pricing.branding_per_unit_paise)}/unit`,
+          ],
+          [
+            'One-Time Setup + Freight',
+            `${formatPaiseINR((pricing.setup_fee_paise || 0) + (pricing.freight_paise || 0))} combined`,
+          ],
+          ['Combined Pre-Tax Total', formatPaiseINR(pricing.combined_pre_tax_total_paise)],
+          [
+            `Combined GST (${taxSplit.type || 'GST'})`,
+            formatPaiseINR(pricing.combined_gst_total_paise),
+          ],
+          ['Weighted Avg Unit (incl. GST)', formatPaiseINR(pricing.final_unit_paise)],
+        ]
+      : [
+          ['Items Subtotal (per hamper)', formatPaiseINR(pricing.items_subtotal_paise)],
+          ['Eco Packaging (per hamper)', formatPaiseINR(pricing.packaging_paise)],
+          [
+            `Branding (${pricing.branding_method || 'none'})`,
+            `${formatPaiseINR(pricing.branding_per_unit_paise)}/unit`,
+          ],
+          [
+            'Setup + Freight (allocated/unit)',
+            `${formatPaiseINR(pricing.allocated_one_time_paise)} (${formatPaiseINR(
+              (pricing.setup_fee_paise || 0) + (pricing.freight_paise || 0)
+            )} total)`,
+          ],
+          ['Pre-Tax Unit Price', formatPaiseINR(pricing.pre_tax_unit_paise)],
+          taxSplit.type === 'CGST + SGST'
+            ? [
+                `CGST + SGST (${pricing.max_gst_rate}% total)`,
+                `${formatPaiseINR(taxSplit.cgst_paise)} + ${formatPaiseINR(taxSplit.sgst_paise)}`,
+              ]
+            : [
+                `IGST (${pricing.max_gst_rate || 5}% inter-state)`,
+                formatPaiseINR(taxSplit.igst_paise ?? pricing.active_gst_paise),
+              ],
+          ['Final Unit Price (incl. GST)', formatPaiseINR(pricing.final_unit_paise)],
+        ];
 
     let ry = boxTop + 26;
     rows.forEach(([label, val], idx) => {

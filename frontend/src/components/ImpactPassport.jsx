@@ -87,9 +87,9 @@ const SAMPLE_CERTIFICATE_QUOTE = {
   ],
 };
 
-export default function ImpactPassport({ quoteId = null, onSelectQuoteId, onStartBrief }) {
+export default function ImpactPassport({ shareToken = null, onOpenToken, onStartBrief }) {
   const [quote, setQuote] = useState(null);
-  const [recentQuotes, setRecentQuotes] = useState([]);
+  const [tokenInput, setTokenInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [revisionNote, setRevisionNote] = useState('');
@@ -98,37 +98,20 @@ export default function ImpactPassport({ quoteId = null, onSelectQuoteId, onStar
   const [actionMessage, setActionMessage] = useState('');
 
   async function loadPassport() {
+    if (!shareToken) {
+      setQuote(null);
+      setError('');
+      setLoading(false);
+      return;
+    }
+
     setLoading(true);
     setError('');
     try {
-      if (!quoteId) {
-        const listRes = await fetch(`${API_BASE}/api/quotes`);
-        const listData = await listRes.json();
-        const all = listData.quotes || [];
-        setRecentQuotes(all);
-        const preferred = all.find((q) => q.status !== 'Draft') || all[0];
-        if (preferred) {
-          const detailRes = await fetch(`${API_BASE}/api/quotes/${preferred._id}`);
-          const detailData = await detailRes.json();
-          setQuote(detailData.quote);
-        } else {
-          setQuote(null);
-        }
-        return;
-      }
-
-      const [detailRes, listRes] = await Promise.all([
-        fetch(`${API_BASE}/api/quotes/${quoteId}`),
-        fetch(`${API_BASE}/api/quotes`),
-      ]);
+      const detailRes = await fetch(`${API_BASE}/api/quotes/shared/${shareToken}`);
       const detailData = await detailRes.json();
-      if (!detailRes.ok) throw new Error(detailData.error || 'Quote not found');
+      if (!detailRes.ok) throw new Error(detailData.error || 'Shared quote link not found');
       setQuote(detailData.quote);
-
-      if (listRes.ok) {
-        const listData = await listRes.json();
-        setRecentQuotes(listData.quotes || []);
-      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load Artisan Impact Passport');
     } finally {
@@ -138,7 +121,7 @@ export default function ImpactPassport({ quoteId = null, onSelectQuoteId, onStar
 
   useEffect(() => {
     loadPassport();
-  }, [quoteId]);
+  }, [shareToken]);
 
   const isSampleMode = !quote && !loading && !error;
   const activeQuote = quote || SAMPLE_CERTIFICATE_QUOTE;
@@ -165,11 +148,11 @@ export default function ImpactPassport({ quoteId = null, onSelectQuoteId, onStar
   }, [activeQuote]);
 
   async function handleClientAction(action) {
-    if (!quote) return;
+    if (!quote || !shareToken) return;
     setSubmittingAction(true);
     setActionMessage('');
     try {
-      const res = await fetch(`${API_BASE}/api/quotes/${quote._id}/client-action`, {
+      const res = await fetch(`${API_BASE}/api/quotes/shared/${shareToken}/client-action`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -219,40 +202,48 @@ export default function ImpactPassport({ quoteId = null, onSelectQuoteId, onStar
   return (
     <div className="space-y-6">
       {isSampleMode && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-terracotta-500/35 bg-terracotta-50 px-5 py-3.5 text-xs text-terracotta-950 shadow-sm">
-          <div className="flex items-center gap-2.5">
-            <Sparkles className="h-4 w-4 shrink-0 text-terracotta-600" />
+        <div className="flex flex-col gap-3 rounded-2xl border border-terracotta-500/35 bg-terracotta-50 px-5 py-4 text-xs text-terracotta-950 shadow-sm lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex items-start gap-2.5">
+            <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-terracotta-600" />
             <span>
-              <strong>Sample Kottravai Artisan Impact Certificate:</strong> No quotes are saved in the database yet. Start a brief in Buyer Studio to generate your live QR-linked Impact Passport.
+              <strong>Sample Kottravai Artisan Impact Certificate:</strong> For multi-tenant security, private quote passports require their unique QR share token. Paste a token below or start a new brief.
             </span>
           </div>
-          {onStartBrief && (
-            <button
-              type="button"
-              onClick={onStartBrief}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-forest-800 px-3.5 py-1.5 text-xs font-bold text-cream-50 hover:bg-forest-900"
-            >
-              <Wand2 className="h-3.5 w-3.5" />
-              Start New Brief
-            </button>
-          )}
-        </div>
-      )}
-
-      {recentQuotes.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-stone-200 bg-white px-4 py-2.5 text-xs shadow-sm">
-          <span className="font-semibold text-bark-800">Viewing Passport for Quote:</span>
-          <select
-            value={activeQuote._id}
-            onChange={(e) => onSelectQuoteId && onSelectQuoteId(e.target.value)}
-            className="rounded-lg border border-stone-200 bg-cream-50 px-3 py-1.5 font-mono text-xs font-semibold text-bark-900"
-          >
-            {recentQuotes.map((q) => (
-              <option key={q._id} value={q._id}>
-                {q.quote_number} (v{q.version || 1}) · {q.client_name} · {q.status}
-              </option>
-            ))}
-          </select>
+          <div className="flex flex-wrap items-center gap-2">
+            {onOpenToken && (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (tokenInput.trim()) onOpenToken(tokenInput.trim());
+                }}
+                className="flex items-center gap-1.5"
+              >
+                <input
+                  type="text"
+                  value={tokenInput}
+                  onChange={(e) => setTokenInput(e.target.value)}
+                  placeholder="Paste share token..."
+                  className="w-44 rounded-lg border border-terracotta-500/30 bg-white px-2.5 py-1.5 font-mono text-[11px] text-bark-900 focus:border-forest-600 focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  className="rounded-lg bg-terracotta-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-terracotta-700"
+                >
+                  Open
+                </button>
+              </form>
+            )}
+            {onStartBrief && (
+              <button
+                type="button"
+                onClick={onStartBrief}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-forest-800 px-3.5 py-1.5 text-xs font-bold text-cream-50 hover:bg-forest-900"
+              >
+                <Wand2 className="h-3.5 w-3.5" />
+                Start New Brief
+              </button>
+            )}
+          </div>
         </div>
       )}
 
@@ -291,9 +282,9 @@ export default function ImpactPassport({ quoteId = null, onSelectQuoteId, onStar
               </motion.div>
             )}
 
-            {!isSampleMode && activeQuote.pdf_url && (
+            {!isSampleMode && activeQuote.pdf_url && shareToken && (
               <a
-                href={`${API_BASE}/api/quotes/${activeQuote._id}/pdf`}
+                href={`${API_BASE}/api/quotes/shared/${shareToken}/pdf`}
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-terracotta-500 px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-terracotta-600"
@@ -405,22 +396,52 @@ export default function ImpactPassport({ quoteId = null, onSelectQuoteId, onStar
             Commercial &amp; GST Summary
           </h3>
           <div className="mt-3 space-y-2 text-xs">
-            {(activeQuote.items || []).map((item) => (
-              <div
-                key={item.product_id}
-                className="flex items-center justify-between rounded-xl bg-cream-50/70 px-3 py-2 ring-1 ring-stone-200"
-              >
-                <div>
-                  <span className="font-bold text-bark-900">{item.name}</span>
-                  <span className="ml-2 font-mono text-[11px] text-bark-700">
-                    HSN {item.hsn} · GST {item.gst_rate}%
+            {Array.isArray(activeQuote.tiers) && activeQuote.tiers.length > 0 ? (
+              activeQuote.tiers.map((tier, idx) => (
+                <div
+                  key={idx}
+                  className="rounded-xl border border-stone-200 bg-cream-50/70 p-3"
+                >
+                  <div className="flex items-center justify-between font-bold text-bark-900">
+                    <span>
+                      Tier {idx + 1}: {tier.tier_label} ({tier.quantity} hampers · {tier.recipient_type})
+                    </span>
+                    <span className="font-mono text-terracotta-700">
+                      {formatINR(tier.pricing?.grand_total_paise)}
+                    </span>
+                  </div>
+                  <div className="mt-1.5 space-y-1 text-[11px] text-bark-700">
+                    {(tier.items || []).map((item) => (
+                      <div key={item.product_id || item.name} className="flex justify-between">
+                        <span>
+                          {item.name} (HSN {item.hsn} · GST {item.gst_rate}%)
+                        </span>
+                        <span className="font-mono font-semibold text-bark-900">
+                          {formatINR(item.unit_price_paise)} / unit
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))
+            ) : (
+              (activeQuote.items || []).map((item) => (
+                <div
+                  key={item.product_id}
+                  className="flex items-center justify-between rounded-xl bg-cream-50/70 px-3 py-2 ring-1 ring-stone-200"
+                >
+                  <div>
+                    <span className="font-bold text-bark-900">{item.name}</span>
+                    <span className="ml-2 font-mono text-[11px] text-bark-700">
+                      HSN {item.hsn} · GST {item.gst_rate}%
+                    </span>
+                  </div>
+                  <span className="font-mono font-bold text-terracotta-700">
+                    {formatINR(item.unit_price_paise)} / unit
                   </span>
                 </div>
-                <span className="font-mono font-bold text-terracotta-700">
-                  {formatINR(item.unit_price_paise)} / unit
-                </span>
-              </div>
-            ))}
+              ))
+            )}
           </div>
 
           <div className="mt-4 grid grid-cols-2 gap-3 text-xs sm:grid-cols-3">

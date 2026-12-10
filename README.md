@@ -113,7 +113,32 @@ npm --prefix backend test
 
 ---
 
-## 6. Transparency & Data Disclaimer
+## 6. Production Cloud Deployment (AWS EC2 + S3 + MongoDB Atlas)
+
+Ready-to-use deployment templates live in [`deploy/`](deploy/):
+
+1. **Build the Frontend Bundle & Install Prod Dependencies:**
+   ```bash
+   npm --prefix backend install --omit=dev
+   npm --prefix frontend install
+   npm --prefix frontend run build
+   ```
+2. **Configure Production Secrets (`backend/.env`):**
+   - Set `MONGO_URI` to your MongoDB Atlas SRV connection string.
+   - Set a strong random `JWT_SECRET`, bcrypt-hashed `ADMIN_PASSWORD_HASH` (or `ADMIN_PASSWORD`), `FRONTEND_URL=https://your-domain.com`, and `CORS_ORIGIN=https://your-domain.com,https://www.your-domain.com`.
+   - Set `AWS_REGION`, `AWS_S3_BUCKET`, `AWS_ACCESS_KEY_ID`, and `AWS_SECRET_ACCESS_KEY` (or attach an EC2 IAM role). Apply `deploy/s3-cors.json` to your S3 bucket CORS policy so browser canvas exports and PDF downloads work across origins.
+3. **Start the Express API with PM2:**
+   ```bash
+   pm2 start deploy/ecosystem.config.cjs --env production
+   pm2 save
+   ```
+4. **Configure Nginx Reverse Proxy + TLS:**
+   - Copy `deploy/nginx.conf` into `/etc/nginx/sites-available/kottravai-craftiq`, set `server_name` and `root` to your `frontend/dist` path (`try_files $uri /index.html;` handles SPA deep links like `/impact/:token`, `/api` & `/uploads` proxy to `127.0.0.1:5000`, `client_max_body_size 5M` aligns with Multer).
+   - Enable the site, test (`sudo nginx -t`), reload Nginx, and provision HTTPS via Certbot (`sudo certbot --nginx -d your-domain.com`).
+
+---
+
+## 7. Transparency & Data Disclaimer
 
 * **Simulated Catalog Data:** Product prices, stock levels, daily artisan capacities, and HSN mappings in `data/products.json` are simulated benchmark values created for hackathon demonstration and can be edited live in the Admin Portal.
 * **Sustainability Metrics:** Plastic avoided (`g`/`kg`) and artisan work-hours are clearly labeled as **estimates** calculated from product-level impact factors.

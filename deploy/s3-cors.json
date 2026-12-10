@@ -1,0 +1,22 @@
+[
+  {
+    "AllowedHeaders": [
+      "*"
+    ],
+    "AllowedMethods": [
+      "GET",
+      "PUT",
+      "POST"
+    ],
+    "AllowedOrigins": [
+      "https://your-domain.com",
+      "https://www.your-domain.com",
+      "http://localhost:5173"
+    ],
+    "ExposeHeaders": [
+      "ETag",
+      "Content-Disposition"
+    ],
+    "MaxAgeSeconds": 3600
+  }
+]

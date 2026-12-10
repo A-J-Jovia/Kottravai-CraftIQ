@@ -609,6 +609,218 @@ function evaluateHamperConfiguration({
   };
 }
 
+/**
+ * Evaluate a multi-tier corporate order (e.g., Staff tier + Leadership tier in one order).
+ * One-time setup & freight fees are amortized across combined total quantity,
+ * while each tier retains its own items, GST rate, and compliance alerts.
+ */
+function evaluateMultiTierOrder({
+  tiersInput = [],
+  brandingMethod = 'none',
+  destinationState,
+  deadlineNum = null,
+  settings,
+  brandingOptions = [],
+  priceSlabs = [],
+}) {
+  if (!Array.isArray(tiersInput) || tiersInput.length === 0) {
+    throw new Error('At least one tier is required');
+  }
+
+  const total_quantity = tiersInput.reduce((sum, t) => sum + Number(t.quantity || 0), 0);
+  if (!Number.isInteger(total_quantity) || total_quantity < 1) {
+    throw new Error('Total tier quantity must be a positive integer');
+  }
+
+  const brandingOption = findBrandingOption(brandingMethod, brandingOptions);
+  const sellerState = (settings.seller_state || 'Tamil Nadu').trim().toLowerCase();
+  const destStateClean = (destinationState || settings.seller_state || 'Tamil Nadu').trim();
+  const is_intra_state = destStateClean.toLowerCase() === sellerState;
+  const freight_paise = is_intra_state
+    ? settings.intra_state_freight_paise
+    : settings.inter_state_freight_paise;
+  const setup_fee_paise = brandingOption.setup_fee_paise;
+
+  const tierResults = tiersInput.map((tier) => {
+    const tQty = Number(tier.quantity);
+    const items = tier.items || [];
+    const recType = tier.recipient_type === 'client' ? 'client' : 'employee';
+
+    // Evaluate tier pricing with one-time charges amortized across total_quantity
+    const basePricing = calculateBudgetAndTax({
+      items,
+      quantity: total_quantity,
+      brandingMethod,
+      destinationState: destStateClean,
+      recipientType: recType,
+      settings,
+      brandingOptions,
+      priceSlabs,
+    });
+
+    // Recompute unit prices at tier quantity if slabs depend on tier qty vs total order qty:
+    // Use total_quantity for volume slabs across one corporate order, and multiply final_unit_paise by tQty
+    const tier_grand_total_paise = basePricing.final_unit_paise * tQty;
+    const tierImpact = calculateImpactSummary(items, tQty);
+    const passes_box_fit =
+      items.length <= settings.box_max_items &&
+      tierImpact.total_size_units <= settings.box_max_size_units;
+
+    const unsupported =
+      brandingOption.method === 'none'
+        ? []
+        : items.filter(
+            (i) => !Array.isArray(i.branding_methods) || !i.branding_methods.includes(brandingOption.method)
+          );
+
+    return {
+      tier_label: tier.tier_label || 'Tier',
+      recipient_type: recType,
+      quantity: tQty,
+      items: items.map((item, idx) => ({
+        product_id: item._id ? String(item._id) : undefined,
+        name: item.name,
+        qty_per_hamper: item.qty_per_hamper || 1,
+        unit_price_paise:
+          basePricing.item_breakdown?.[idx]?.unit_price_paise ?? item.price_paise,
+        base_price_paise: item.price_paise,
+        gst_rate: item.gst_rate,
+        hsn: item.hsn,
+        artisan_group: item.artisan_group,
+        artisan_location: item.artisan_location,
+        artisan_story: item.artisan_story || '',
+        artisan_hours: item.artisan_hours || 0,
+        plastic_avoided_grams: item.plastic_avoided_grams || 0,
+      })),
+      pricing: {
+        ...basePricing,
+        quantity: tQty,
+        grand_total_paise: tier_grand_total_paise,
+      },
+      impact: tierImpact,
+      passes_box_fit,
+      passes_branding: unsupported.length === 0,
+      unsupported_items: unsupported.map((i) => i.name),
+    };
+  });
+
+  // Aggregate total units per product across all tiers for shared artisan capacity & stock
+  const combinedItemUnitsMap = new Map();
+  for (const tier of tiersInput) {
+    for (const item of tier.items || []) {
+      const pid = String(item._id || item.name);
+      const units = Number(tier.quantity) * (item.qty_per_hamper || 1);
+      if (!combinedItemUnitsMap.has(pid)) {
+        combinedItemUnitsMap.set(pid, { item, totalUnits: 0 });
+      }
+      combinedItemUnitsMap.get(pid).totalUnits += units;
+    }
+  }
+
+  const groupTotals = {};
+  for (const { item, totalUnits } of combinedItemUnitsMap.values()) {
+    const shortfall = Math.max(0, totalUnits - (item.stock || 0));
+    const itemProdDays = shortfall === 0 ? 0 : Math.ceil(shortfall / item.daily_capacity);
+    const group = item.artisan_group || 'Unassigned';
+    groupTotals[group] = (groupTotals[group] || 0) + itemProdDays;
+  }
+
+  let production_days = 0;
+  let bottleneck_group = null;
+  for (const [group, days] of Object.entries(groupTotals)) {
+    if (days > production_days) {
+      production_days = days;
+      bottleneck_group = group;
+    }
+  }
+
+  const branding_days =
+    brandingOption.method === 'none'
+      ? 0
+      : Math.ceil(total_quantity / brandingOption.daily_capacity);
+
+  const total_working_days =
+    Math.max(production_days, settings.proof_days) +
+    branding_days +
+    settings.qc_packing_days +
+    settings.transit_days;
+
+  const combined_grand_total_paise = tierResults.reduce(
+    (sum, t) => sum + t.pricing.grand_total_paise,
+    0
+  );
+  const combined_pre_tax_total_paise = tierResults.reduce(
+    (sum, t) => sum + t.pricing.pre_tax_unit_paise * t.quantity,
+    0
+  );
+  const combined_gst_total_paise = combined_grand_total_paise - combined_pre_tax_total_paise;
+  const combined_tax_savings_paise = tierResults.reduce(
+    (sum, t) => sum + (t.pricing.tax_optimization?.total_tax_savings_paise || 0) * (t.quantity / total_quantity),
+    0
+  );
+  const combined_alerts = tierResults.flatMap((t) =>
+    (t.pricing.compliance?.alerts || []).map((a) => ({
+      ...a,
+      tier_label: t.tier_label,
+      message: `[${t.tier_label}] ${a.message}`,
+    }))
+  );
+
+  const total_artisan_hours = Number(
+    tierResults.reduce((sum, t) => sum + (t.impact.total_artisan_hours || 0), 0).toFixed(1)
+  );
+  const total_plastic_avoided_kg = Number(
+    tierResults.reduce((sum, t) => sum + (t.impact.total_plastic_avoided_kg || 0), 0).toFixed(2)
+  );
+
+  const passes_deadline = deadlineNum == null || total_working_days <= deadlineNum;
+  const passes_box_fit = tierResults.every((t) => t.passes_box_fit);
+  const passes_branding = tierResults.every((t) => t.passes_branding);
+
+  return {
+    is_multi_tier: true,
+    total_quantity,
+    destination_state: destStateClean,
+    is_intra_state,
+    branding_method: brandingOption.method,
+    setup_fee_paise,
+    freight_paise,
+    combined_pre_tax_total_paise,
+    combined_gst_total_paise,
+    combined_grand_total_paise,
+    combined_tax_savings_paise: Math.round(combined_tax_savings_paise),
+    compliance_alerts: combined_alerts,
+    delivery: {
+      total_working_days,
+      production_days,
+      proof_days: settings.proof_days,
+      branding_days,
+      qc_packing_days: settings.qc_packing_days,
+      transit_days: settings.transit_days,
+      bottleneck_group,
+      group_breakdown: groupTotals,
+      working_days_note: 'All timelines in working days (excluding Sundays & public holidays)',
+    },
+    impact: {
+      total_artisan_hours,
+      total_plastic_avoided_kg,
+      artisan_groups: [
+        ...new Set(tierResults.flatMap((t) => t.impact.artisan_groups || [])),
+      ],
+      is_estimate: true,
+      estimate_note:
+        'Combined estimated artisan hours and plastic avoided across all order tiers.',
+    },
+    checks: {
+      passes_box_fit,
+      passes_branding,
+      passes_deadline,
+    },
+    all_checks_passed: passes_box_fit && passes_branding && passes_deadline,
+    tiers: tierResults,
+  };
+}
+
 module.exports = {
   getUnitPricePaise,
   findBrandingOption,
@@ -617,4 +829,5 @@ module.exports = {
   calculateSplitDelivery,
   calculateImpactSummary,
   evaluateHamperConfiguration,
+  evaluateMultiTierOrder,
 };

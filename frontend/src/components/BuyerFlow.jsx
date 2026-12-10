@@ -8,6 +8,7 @@ import {
   Clock,
   Cpu,
   FileCheck2,
+  Layers,
   Leaf,
   Loader2,
   MessageSquareText,
@@ -177,6 +178,18 @@ export default function BuyerFlow({
   const [saveError, setSaveError] = useState('');
   const [addProductId, setAddProductId] = useState('');
 
+  // Multi-Tier Corporate Order state
+  const [multiTierEnabled, setMultiTierEnabled] = useState(false);
+  const [secondaryTier, setSecondaryTier] = useState({
+    tier_label: 'Tier 2: Leadership / Client Gift Box',
+    recipient_type: 'client',
+    quantity: 50,
+    product_ids: [],
+  });
+  const [multiTierCheck, setMultiTierCheck] = useState(null);
+  const [checkingMultiTier, setCheckingMultiTier] = useState(false);
+  const [multiTierAddProductId, setMultiTierAddProductId] = useState('');
+
   async function handleParseBrief() {
     if (!rawBrief.trim()) {
       setParseError('Please paste or select a gifting brief first.');
@@ -331,10 +344,94 @@ export default function BuyerFlow({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Check failed');
       setBuilderCheck(data);
+      if (multiTierEnabled && secondaryTier.product_ids.length > 0) {
+        await runMultiTierCheck(productIds, qtyNum, secondaryTier, branding);
+      }
     } catch (err) {
       setNlError(err instanceof Error ? err.message : 'Failed to check hamper');
     } finally {
       setCheckingBuilder(false);
+    }
+  }
+
+  async function runMultiTierCheck(
+    primaryIds = builderProductIds,
+    primaryQty = reqs.quantity,
+    tier2 = secondaryTier,
+    overrideBranding = null
+  ) {
+    if (!primaryIds?.length || !tier2?.product_ids?.length) {
+      setMultiTierCheck(null);
+      return;
+    }
+    const q1 = Math.max(1, Math.round(Number(primaryQty) || 1));
+    const q2 = Math.max(1, Math.round(Number(tier2.quantity) || 1));
+    const branding = overrideBranding ?? reqs.branding_method;
+    const deadlineNum = reqs.deadline_days ? Number(reqs.deadline_days) : null;
+
+    setCheckingMultiTier(true);
+    try {
+      const res = await fetch(`${API_BASE}/api/hampers/check-multi`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          tiers: [
+            {
+              tier_label: 'Tier 1: Staff / Primary Hampers',
+              recipient_type: reqs.recipient_type,
+              quantity: q1,
+              product_ids: primaryIds,
+            },
+            {
+              tier_label: tier2.tier_label || 'Tier 2: Leadership Hampers',
+              recipient_type: tier2.recipient_type,
+              quantity: q2,
+              product_ids: tier2.product_ids,
+            },
+          ],
+          deadline_days: deadlineNum,
+          branding_method: branding,
+          destination_state: reqs.destination_state,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Multi-tier check failed');
+      setMultiTierCheck(data);
+    } catch (err) {
+      setNlError(err instanceof Error ? err.message : 'Failed to evaluate multi-tier order');
+    } finally {
+      setCheckingMultiTier(false);
+    }
+  }
+
+  async function handleToggleMultiTier(enabled) {
+    setMultiTierEnabled(enabled);
+    setSavedQuote(null);
+    if (!enabled) {
+      setMultiTierCheck(null);
+      return;
+    }
+    let nextSecondary = secondaryTier;
+    if (secondaryTier.product_ids.length === 0) {
+      const topDefaults = [...products]
+        .sort((a, b) => (b.premium_score || 0) - (a.premium_score || 0))
+        .slice(0, 2)
+        .map((p) => p._id);
+      nextSecondary = {
+        ...secondaryTier,
+        product_ids: topDefaults.length > 0 ? topDefaults : builderProductIds.slice(0, 2),
+      };
+      setSecondaryTier(nextSecondary);
+    }
+    await runMultiTierCheck(builderProductIds, reqs.quantity, nextSecondary);
+  }
+
+  async function handleSecondaryTierChange(patch) {
+    const nextSecondary = { ...secondaryTier, ...patch };
+    setSecondaryTier(nextSecondary);
+    setSavedQuote(null);
+    if (multiTierEnabled && nextSecondary.product_ids.length > 0) {
+      await runMultiTierCheck(builderProductIds, reqs.quantity, nextSecondary);
     }
   }
 
@@ -405,6 +502,9 @@ export default function BuyerFlow({
       setBuilderCheck(data);
       setNlFeedback(data.swap_summary);
       setNlInstruction('');
+      if (multiTierEnabled && secondaryTier.product_ids.length > 0) {
+        await runMultiTierCheck(data.updated_product_ids, reqs.quantity, secondaryTier);
+      }
     } catch (err) {
       setNlError(err instanceof Error ? err.message : 'NL edit failed');
     } finally {
@@ -428,6 +528,23 @@ export default function BuyerFlow({
           selected_option_type: selectedOptionType,
           product_ids: builderProductIds,
           quantity: Number(reqs.quantity),
+          tiers:
+            multiTierEnabled && secondaryTier.product_ids.length > 0
+              ? [
+                  {
+                    tier_label: 'Tier 1: Staff / Primary Hampers',
+                    recipient_type: reqs.recipient_type,
+                    quantity: Number(reqs.quantity),
+                    product_ids: builderProductIds,
+                  },
+                  {
+                    tier_label: secondaryTier.tier_label || 'Tier 2: Leadership / Client Gift Box',
+                    recipient_type: secondaryTier.recipient_type,
+                    quantity: Math.max(1, Math.round(Number(secondaryTier.quantity) || 1)),
+                    product_ids: secondaryTier.product_ids,
+                  },
+                ]
+              : undefined,
           branding_method: reqs.branding_method,
           destination_state: reqs.destination_state,
           deadline_days: reqs.deadline_days ? Number(reqs.deadline_days) : null,
@@ -1492,6 +1609,147 @@ export default function BuyerFlow({
                 )}
               </div>
 
+              {/* Multi-Tier Corporate Order Configurator */}
+              <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h3 className="flex items-center gap-2 text-sm font-extrabold text-bark-900">
+                      <Layers className="h-4 w-4 text-terracotta-600" />
+                      Multi-Tier Corporate Order
+                    </h3>
+                    <p className="text-xs text-bark-700">
+                      Combine Staff + Leadership/Client hampers in one shipment sharing setup &amp; freight.
+                    </p>
+                  </div>
+                  <label className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-cream-100 px-3 py-1.5 text-xs font-bold text-bark-900">
+                    <input
+                      type="checkbox"
+                      checked={multiTierEnabled}
+                      onChange={(e) => handleToggleMultiTier(e.target.checked)}
+                      className="h-4 w-4 rounded accent-terracotta-600"
+                    />
+                    {multiTierEnabled ? 'Multi-Tier Enabled' : 'Add Tier 2 Box'}
+                  </label>
+                </div>
+
+                {multiTierEnabled && (
+                  <div className="mt-4 space-y-3 border-t border-stone-200 pt-4 text-xs">
+                    <div className="grid gap-3 sm:grid-cols-3">
+                      <label className="sm:col-span-1">
+                        <span className="font-semibold text-bark-800">Tier 2 Label</span>
+                        <input
+                          type="text"
+                          value={secondaryTier.tier_label}
+                          onChange={(e) => handleSecondaryTierChange({ tier_label: e.target.value })}
+                          className="mt-1 w-full rounded-lg border border-stone-200 bg-cream-50/40 px-2.5 py-1.5 text-xs font-semibold"
+                        />
+                      </label>
+                      <label>
+                        <span className="font-semibold text-bark-800">Tier 2 Qty</span>
+                        <input
+                          type="number"
+                          min={1}
+                          value={secondaryTier.quantity}
+                          onChange={(e) => handleSecondaryTierChange({ quantity: e.target.value })}
+                          className="mt-1 w-full rounded-lg border border-stone-200 bg-cream-50/40 px-2.5 py-1.5 font-mono text-xs font-bold"
+                        />
+                      </label>
+                      <label>
+                        <span className="font-semibold text-bark-800">Recipient Type</span>
+                        <select
+                          value={secondaryTier.recipient_type}
+                          onChange={(e) =>
+                            handleSecondaryTierChange({ recipient_type: e.target.value })
+                          }
+                          className="mt-1 w-full rounded-lg border border-stone-200 bg-cream-50/40 px-2.5 py-1.5 text-xs font-semibold"
+                        >
+                          <option value="employee">Employee (₹5k alert)</option>
+                          <option value="client">Client (194R ₹20k alert)</option>
+                        </select>
+                      </label>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between font-semibold text-bark-800">
+                        <span>
+                          Tier 2 Items ({secondaryTier.product_ids.length}/{settings?.box_max_items || 4})
+                        </span>
+                        {checkingMultiTier && (
+                          <span className="text-terracotta-600">Updating combined order...</span>
+                        )}
+                      </div>
+                      {secondaryTier.product_ids.map((pid) => {
+                        const prod = products.find((p) => p._id === pid);
+                        if (!prod) return null;
+                        return (
+                          <div
+                            key={pid}
+                            className="flex items-center justify-between rounded-lg border border-stone-200 bg-cream-50/60 px-3 py-2"
+                          >
+                            <div>
+                              <span className="font-bold text-bark-900">{prod.name}</span>
+                              <span className="ml-2 text-[11px] text-bark-700">
+                                {prod.artisan_group} · GST {prod.gst_rate}%
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className="font-mono font-bold text-terracotta-600">
+                                {formatINR(prod.price_paise)}
+                              </span>
+                              <button
+                                type="button"
+                                disabled={secondaryTier.product_ids.length <= 1}
+                                onClick={() =>
+                                  handleSecondaryTierChange({
+                                    product_ids: secondaryTier.product_ids.filter((id) => id !== pid),
+                                  })
+                                }
+                                className="rounded p-1 text-bark-700 hover:text-terracotta-600 disabled:opacity-35"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+
+                      {secondaryTier.product_ids.length < (settings?.box_max_items || 4) && (
+                        <div className="flex gap-2 pt-1">
+                          <select
+                            value={multiTierAddProductId}
+                            onChange={(e) => setMultiTierAddProductId(e.target.value)}
+                            className="flex-1 rounded-xl border border-stone-200 bg-white px-3 py-1.5 text-xs"
+                          >
+                            <option value="">+ Add item to Tier 2 box...</option>
+                            {products
+                              .filter((p) => !secondaryTier.product_ids.includes(p._id))
+                              .map((p) => (
+                                <option key={p._id} value={p._id}>
+                                  {p.name} — {formatINR(p.price_paise)} (GST {p.gst_rate}%)
+                                </option>
+                              ))}
+                          </select>
+                          <button
+                            type="button"
+                            disabled={!multiTierAddProductId}
+                            onClick={() => {
+                              if (!multiTierAddProductId) return;
+                              handleSecondaryTierChange({
+                                product_ids: [...secondaryTier.product_ids, multiTierAddProductId],
+                              });
+                              setMultiTierAddProductId('');
+                            }}
+                            className="rounded-xl bg-forest-700 px-3 py-1.5 text-xs font-bold text-cream-50 hover:bg-forest-800 disabled:opacity-40"
+                          >
+                            Add
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+
               {/* Tax-Smart & Compliance Alerts */}
               {builderCheck?.tax_optimization?.has_mixed_gst_trap && (
                 <motion.div
@@ -1536,7 +1794,59 @@ export default function BuyerFlow({
             <div className="lg:col-span-5">
               <div className="sticky top-24 space-y-5">
                 {/* Live Animated Price & Tax Receipt */}
-                {builderCheck?.pricing && (
+                {multiTierEnabled && multiTierCheck ? (
+                  <div className="rounded-2xl border-2 border-terracotta-500/35 bg-white p-5 shadow-sm">
+                    <div className="flex items-center justify-between border-b border-stone-200 pb-3">
+                      <h3 className="text-sm font-extrabold text-bark-900">
+                        Combined Multi-Tier Receipt
+                      </h3>
+                      <span className="rounded-full bg-forest-50 px-2.5 py-0.5 font-mono text-[10px] font-bold text-forest-800">
+                        {multiTierCheck.delivery.total_working_days} working days
+                      </span>
+                    </div>
+                    <div className="mt-3 space-y-2 text-xs">
+                      {multiTierCheck.tiers.map((t, idx) => (
+                        <div
+                          key={idx}
+                          className="flex items-center justify-between rounded-lg bg-cream-50 px-2.5 py-2"
+                        >
+                          <div>
+                            <div className="font-bold text-bark-900">{t.tier_label}</div>
+                            <div className="text-[11px] text-bark-700">
+                              {t.quantity} × {formatINR(t.pricing.final_unit_paise)}/unit ({t.recipient_type})
+                            </div>
+                          </div>
+                          <span className="font-mono font-bold text-bark-900">
+                            {formatINR(t.pricing.grand_total_paise)}
+                          </span>
+                        </div>
+                      ))}
+                      <div className="flex justify-between pt-1 text-bark-700">
+                        <span>Total Units ({multiTierCheck.total_quantity} hampers)</span>
+                        <span className="font-mono font-semibold text-bark-900">
+                          Pre-Tax {formatINR(multiTierCheck.combined_pre_tax_total_paise)}
+                        </span>
+                      </div>
+                      <div className="flex justify-between text-bark-700">
+                        <span>Combined GST (shared 1× setup &amp; freight)</span>
+                        <span className="font-mono font-semibold text-bark-900">
+                          {formatINR(multiTierCheck.combined_gst_total_paise)}
+                        </span>
+                      </div>
+                      <div className="flex items-baseline justify-between rounded-xl bg-terracotta-50 p-3 ring-1 ring-terracotta-500/25">
+                        <span className="text-[11px] font-bold uppercase text-terracotta-700">
+                          Combined Grand Total
+                        </span>
+                        <AnimatedNumber
+                          value={multiTierCheck.combined_grand_total_paise / 100}
+                          format={formatRupeesCompact}
+                          className="font-mono text-xl font-extrabold text-terracotta-700"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  builderCheck?.pricing && (
                   <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
                     <div className="flex items-center justify-between border-b border-stone-200 pb-3">
                       <h3 className="text-sm font-extrabold text-bark-900">
@@ -1626,6 +1936,7 @@ export default function BuyerFlow({
                       </div>
                     )}
                   </div>
+                )
                 )}
 
                 <LogoMockupCanvas

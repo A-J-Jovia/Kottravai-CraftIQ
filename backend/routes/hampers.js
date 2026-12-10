@@ -5,7 +5,7 @@ const Product = require('../models/Product');
 const Settings = require('../models/Settings');
 const BrandingOption = require('../models/BrandingOption');
 const PriceSlab = require('../models/PriceSlab');
-const { evaluateHamperConfiguration } = require('../services/calculationEngine');
+const { evaluateHamperConfiguration, evaluateMultiTierOrder } = require('../services/calculationEngine');
 const { selectHamperOptions } = require('../services/hamperSelector');
 const { parseSwapInstructionWithAI } = require('../services/briefParser');
 
@@ -311,6 +311,65 @@ router.post('/nl-edit', async (req, res) => {
   } catch (err) {
     console.error('POST /api/hampers/nl-edit error:', err);
     return res.status(500).json({ error: err.message || 'Failed to apply natural-language edit' });
+  }
+});
+
+// POST /api/hampers/check-multi - Evaluate multi-recipient tier hampers combined in one order
+router.post('/check-multi', async (req, res) => {
+  try {
+    const {
+      tiers = [],
+      deadline_days,
+      branding_method = 'none',
+      destination_state,
+    } = req.body || {};
+
+    if (!Array.isArray(tiers) || tiers.length === 0) {
+      return res.status(400).json({ error: 'At least one tier is required' });
+    }
+
+    const { products, settings, brandingOptions, priceSlabs } = await loadEngineContext();
+    const productMap = new Map(products.map((p) => [String(p._id), p]));
+
+    const tiersInput = tiers.map((tier, idx) => {
+      const ids = Array.isArray(tier.product_ids) ? tier.product_ids.map(String) : [];
+      const selectedItems = ids.map((id) => productMap.get(id)).filter(Boolean);
+      return {
+        tier_label: tier.tier_label || `Tier ${idx + 1}`,
+        recipient_type: tier.recipient_type === 'client' ? 'client' : 'employee',
+        quantity: Number(tier.quantity),
+        max_budget_paise:
+          tier.max_budget_paise !== undefined && tier.max_budget_paise !== null
+            ? Number(tier.max_budget_paise)
+            : null,
+        budget_includes_gst: tier.budget_includes_gst !== false,
+        items: selectedItems,
+      };
+    });
+
+    if (tiersInput.some((t) => !Number.isFinite(t.quantity) || t.quantity < 1 || t.items.length === 0)) {
+      return res.status(400).json({ error: 'Each tier requires a valid quantity >= 1 and at least 1 valid product_id' });
+    }
+
+    const deadlineNum =
+      deadline_days !== undefined && deadline_days !== null && deadline_days !== ''
+        ? Number(deadline_days)
+        : null;
+
+    const evaluated = evaluateMultiTierOrder({
+      tiersInput,
+      brandingMethod: String(branding_method || 'none').toLowerCase(),
+      destinationState: destination_state || settings.seller_state,
+      deadlineNum,
+      settings,
+      brandingOptions,
+      priceSlabs,
+    });
+
+    return res.json(evaluated);
+  } catch (err) {
+    console.error('POST /api/hampers/check-multi error:', err);
+    return res.status(500).json({ error: err.message || 'Failed to check multi-tier order' });
   }
 });
 

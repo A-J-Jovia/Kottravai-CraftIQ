@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const mongoose = require('mongoose');
 
 const integerPaiseValidator = {
@@ -73,6 +74,13 @@ const quoteSchema = new mongoose.Schema({
     required: true,
     unique: true,
   },
+  share_token: {
+    type: String,
+    required: true,
+    unique: true,
+    index: true,
+    default: () => crypto.randomBytes(16).toString('hex'),
+  },
   client_name: {
     type: String,
     default: 'Corporate Client',
@@ -142,6 +150,7 @@ const quoteSchema = new mongoose.Schema({
       'Logo Proof Approved',
       'In Production',
       'Dispatched',
+      'Cancelled',
     ],
     default: 'Draft',
   },
@@ -160,6 +169,30 @@ const quoteSchema = new mongoose.Schema({
   stock_reserved: {
     type: Boolean,
     default: false,
+  },
+  reserved_items: {
+    type: [
+      new mongoose.Schema(
+        {
+          product_id: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: 'Product',
+            required: true,
+          },
+          qty_reserved: {
+            type: Number,
+            required: true,
+            min: 1,
+          },
+        },
+        { _id: false }
+      ),
+    ],
+    default: [],
+  },
+  tiers: {
+    type: [mongoose.Schema.Types.Mixed],
+    default: [],
   },
   version: {
     type: Number,

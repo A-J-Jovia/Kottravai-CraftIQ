@@ -3,7 +3,7 @@ const fs = require('fs');
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
-const rateLimit = require('express-rate-limit');
+const { rateLimit } = require('express-rate-limit');
 const mongoose = require('mongoose');
 const dotenv = require('dotenv');
 
@@ -17,6 +17,7 @@ const uploadsRouter = require('./routes/uploads');
 const quotesRouter = require('./routes/quotes');
 const productsRouter = require('./routes/products');
 const settingsRouter = require('./routes/settings');
+const brandingRouter = require('./routes/branding');
 const adminRouter = require('./routes/admin');
 const { getStorageMode, UPLOADS_DIR } = require('./services/storageService');
 
@@ -33,7 +34,24 @@ app.use(
     crossOriginResourcePolicy: { policy: 'cross-origin' },
   })
 );
-app.use(cors());
+
+const defaultCorsOrigins = 'http://localhost:5173,http://127.0.0.1:5173';
+const allowedCorsOrigins = (process.env.CORS_ORIGIN || defaultCorsOrigins)
+  .split(',')
+  .map((o) => o.trim())
+  .filter(Boolean);
+
+app.use(
+  cors({
+    origin(origin, callback) {
+      if (!origin || allowedCorsOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+      return callback(null, false);
+    },
+    credentials: true,
+  })
+);
 app.use(express.json({ limit: '5mb' }));
 app.use('/uploads', express.static(UPLOADS_DIR));
 
@@ -60,6 +78,7 @@ app.use('/api/uploads', uploadsRouter);
 app.use('/api/quotes', quotesRouter);
 app.use('/api/products', productsRouter);
 app.use('/api/settings', settingsRouter);
+app.use('/api/branding', brandingRouter);
 app.use('/api/admin/login', adminLoginLimiter);
 app.use('/api/admin', adminRouter);
 

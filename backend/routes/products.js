@@ -165,4 +165,66 @@ router.put('/:id', adminAuth, async (req, res) => {
   }
 });
 
+// GET /api/products/:id/slabs - Get price slabs for a product (Admin Protected)
+router.get('/:id/slabs', adminAuth, async (req, res) => {
+  try {
+    const product = await Product.findById(req.params.id).lean();
+    if (!product) {
+      return res.status(404).json({ error: 'Product not found' });
+    }
+    const slabs = await PriceSlab.find({ product_id: req.params.id }).sort({ min_qty: 1 }).lean();
+    return res.json({ product_id: req.params.id, base_price_paise: product.price_paise, slabs });
+  } catch (err) {
+    console.error('GET /api/products/:id/slabs error:', err);
+    return res.status(500).json({ error: 'Failed to load price slabs' });
+  }
+});
+
+// PUT /api/products/:id/slabs - Replace/update price slabs for a product (Admin Protected)
+router.put('/:id/slabs', adminAuth, async (req, res) => {
+  try {
+    const product = await Product.findById(req.params.id).lean();
+    if (!product) {
+      return res.status(404).json({ error: 'Product not found' });
+    }
+
+    const inputSlabs = Array.isArray(req.body.slabs) ? req.body.slabs : null;
+    if (!inputSlabs || inputSlabs.length === 0) {
+      return res.status(400).json({ error: 'slabs must be a non-empty array' });
+    }
+
+    const sanitized = [];
+    for (const slab of inputSlabs) {
+      const minQty = Math.round(Number(slab.min_qty));
+      const maxQty = Math.round(Number(slab.max_qty));
+      const unitPricePaise = Math.round(Number(slab.unit_price_paise));
+      if (!Number.isFinite(minQty) || minQty < 1 || !Number.isFinite(maxQty) || maxQty < minQty) {
+        return res.status(400).json({ error: 'Each slab requires valid integers min_qty >= 1 and max_qty >= min_qty' });
+      }
+      if (!Number.isFinite(unitPricePaise) || unitPricePaise < 0) {
+        return res.status(400).json({ error: 'Each slab requires a valid non-negative integer unit_price_paise' });
+      }
+      sanitized.push({
+        product_id: req.params.id,
+        min_qty: minQty,
+        max_qty: maxQty,
+        unit_price_paise: unitPricePaise,
+      });
+    }
+
+    sanitized.sort((a, b) => a.min_qty - b.min_qty);
+
+    await PriceSlab.deleteMany({ product_id: req.params.id });
+    const inserted = await PriceSlab.insertMany(sanitized);
+
+    return res.json({
+      product_id: req.params.id,
+      slabs: inserted.map((s) => s.toObject()),
+    });
+  } catch (err) {
+    console.error('PUT /api/products/:id/slabs error:', err);
+    return res.status(400).json({ error: err.message || 'Failed to update price slabs' });
+  }
+});
+
 module.exports = router;

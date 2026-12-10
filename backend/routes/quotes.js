@@ -1,4 +1,5 @@
 const express = require('express');
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const mongoose = require('mongoose');
@@ -16,6 +17,7 @@ const {
   calculateSplitDelivery,
   calculateImpactSummary,
   evaluateHamperConfiguration,
+  evaluateMultiTierOrder,
 } = require('../services/calculationEngine');
 const { generateAndUploadQuotePdf } = require('../services/pdfService');
 const { UPLOADS_DIR } = require('../services/storageService');
@@ -28,7 +30,12 @@ const ORDER_MILESTONE_STATUSES = [
   'Logo Proof Approved',
   'In Production',
   'Dispatched',
+  'Cancelled',
+  'Draft',
+  'Revision Requested',
 ];
+
+const ROLLBACK_STATUSES = new Set(['Cancelled', 'Draft', 'Revision Requested']);
 
 const ACTIVE_LOCKED_STATUSES = new Set([
   'Approved',
@@ -157,7 +164,162 @@ function buildSplitMetadata({
   return null;
 }
 
-router.get('/', async (req, res) => {
+async function enrichQuoteItems(quote) {
+  const productIds = (quote.items || []).map((i) => i.product_id).filter(Boolean);
+  if (productIds.length > 0) {
+    const liveProds = await Product.find({ _id: { $in: productIds } })
+      .select('artisan_story category mockup_surface')
+      .lean();
+    const prodMap = new Map(liveProds.map((p) => [String(p._id), p]));
+    quote.items = quote.items.map((item) => {
+      const live = prodMap.get(String(item.product_id));
+      return {
+        ...item,
+        artisan_story: item.artisan_story || live?.artisan_story || '',
+        category: live?.category || item.category,
+      };
+    });
+  }
+  return quote;
+}
+
+function serveQuotePdfFile(quote, res) {
+  if (!quote.pdf_url) {
+    return res.status(404).json({ error: 'PDF not generated yet. Release the quote first.' });
+  }
+
+  const expectedLocalKey = `quotes/${quote.quote_number}-v${quote.version || 1}.pdf`;
+  const localPath = path.join(UPLOADS_DIR, expectedLocalKey);
+  if (fs.existsSync(localPath)) {
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader(
+      'Content-Disposition',
+      `inline; filename="${quote.quote_number}-v${quote.version || 1}.pdf"`
+    );
+    return fs.createReadStream(localPath).pipe(res);
+  }
+
+  return res.redirect(quote.pdf_url);
+}
+
+/**
+ * Aggregate total product units needed across single-tier or multi-tier quote.
+ */
+function aggregateQuoteReservationNeeds(quote) {
+  const needs = new Map();
+
+  const addItem = (item, tierQty) => {
+    const pid = String(item.product_id);
+    const qtyNeeded = (item.qty_per_hamper || 1) * Number(tierQty);
+    if (!needs.has(pid)) {
+      needs.set(pid, { product_id: item.product_id, name: item.name, neededQty: 0 });
+    }
+    needs.get(pid).neededQty += qtyNeeded;
+  };
+
+  if (Array.isArray(quote.tiers) && quote.tiers.length > 0) {
+    for (const tier of quote.tiers) {
+      for (const item of tier.items || []) {
+        addItem(item, tier.quantity);
+      }
+    }
+  } else {
+    for (const item of quote.items || []) {
+      addItem(item, quote.quantity);
+    }
+  }
+
+  return [...needs.values()];
+}
+
+async function rollbackReservedItems(reservedList = []) {
+  for (const entry of reservedList) {
+    if (entry.product_id && entry.qty_reserved > 0) {
+      await Product.findByIdAndUpdate(entry.product_id, {
+        $inc: { stock: entry.qty_reserved },
+      });
+    }
+  }
+}
+
+async function releaseReservedStockOnQuote(quote) {
+  if (!quote.stock_reserved || !Array.isArray(quote.reserved_items) || quote.reserved_items.length === 0) {
+    quote.stock_reserved = false;
+    quote.reserved_items = [];
+    return false;
+  }
+  await rollbackReservedItems(quote.reserved_items);
+  quote.stock_reserved = false;
+  quote.reserved_items = [];
+  return true;
+}
+
+async function recordClientActionOnQuote(quote, action, note = '') {
+  if (quote.status === 'Draft') {
+    const err = new Error('Draft quotes must be released by Admin before client action.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  if (action === 'Approved' && !quote.stock_reserved) {
+    const neededList = aggregateQuoteReservationNeeds(quote);
+    const decremented = [];
+
+    for (const entry of neededList) {
+      const updated = await Product.findOneAndUpdate(
+        { _id: entry.product_id, stock: { $gte: entry.neededQty } },
+        { $inc: { stock: -entry.neededQty } },
+        { new: true }
+      );
+
+      if (!updated) {
+        // Atomic check failed — roll back any prior decrements in this loop
+        await rollbackReservedItems(decremented);
+        const currentDoc = await Product.findById(entry.product_id).select('stock name').lean();
+        const err = new Error('Insufficient stock to approve order');
+        err.statusCode = 409;
+        err.shortfall_items = [
+          {
+            product_id: String(entry.product_id),
+            name: currentDoc?.name || entry.name,
+            needed_qty: entry.neededQty,
+            available_stock: currentDoc?.stock ?? 0,
+          },
+        ];
+        throw err;
+      }
+
+      decremented.push({
+        product_id: entry.product_id,
+        qty_reserved: entry.neededQty,
+      });
+    }
+
+    quote.reserved_items = decremented;
+    quote.stock_reserved = true;
+  } else if (action === 'Revision Requested' && quote.stock_reserved) {
+    await releaseReservedStockOnQuote(quote);
+  }
+
+  quote.status = action;
+  if (note && String(note).trim()) {
+    quote.client_feedback = String(note).trim();
+  }
+  quote.client_action_history = [
+    ...(quote.client_action_history || []),
+    {
+      action,
+      note: String(note || '').trim(),
+      at: new Date(),
+    },
+  ];
+
+  await quote.save();
+  return quote;
+}
+
+// Admin-protected quote listing
+router.get('/', adminAuth, async (req, res) => {
   try {
     const quotes = await Quote.find().sort({ createdAt: -1 }).lean();
     return res.json({ quotes });
@@ -167,6 +329,7 @@ router.get('/', async (req, res) => {
   }
 });
 
+// Public buyer endpoint to save a Draft quote (single-tier or multi-tier)
 router.post('/', async (req, res) => {
   try {
     const {
@@ -182,8 +345,105 @@ router.post('/', async (req, res) => {
       deadline_days = null,
       logo_url = '',
       split_delivery = null,
+      tiers = [],
     } = req.body || {};
 
+    const hasMultiTier = Array.isArray(tiers) && tiers.length > 0;
+    const normBranding = branding_method || 'none';
+    const deadlineNum = deadline_days != null ? Number(deadline_days) : null;
+
+    if (hasMultiTier) {
+      const allTierProductIds = [
+        ...new Set(tiers.flatMap((t) => (t.product_ids || []).map((id) => String(id)))),
+      ];
+      if (
+        allTierProductIds.length === 0 ||
+        !allTierProductIds.every((id) => mongoose.Types.ObjectId.isValid(id))
+      ) {
+        return res.status(400).json({ error: 'Each tier requires valid product_ids' });
+      }
+      const { products, settings, brandingOptions, priceSlabs } =
+        await loadQuoteEngineContext(allTierProductIds);
+      const productMap = new Map(products.map((p) => [String(p._id), p]));
+
+      const hydratedTiers = tiers.map((t, idx) => {
+        const q = Number(t.quantity);
+        if (!Number.isInteger(q) || q < 1) {
+          throw new Error(`Tier ${idx + 1} quantity must be a positive integer`);
+        }
+        const items = (t.product_ids || []).map((id) => productMap.get(String(id))).filter(Boolean);
+        if (items.length === 0) {
+          throw new Error(`Tier ${idx + 1} has no valid products`);
+        }
+        return {
+          tier_label: String(t.tier_label || `Tier ${idx + 1}`).trim(),
+          recipient_type: t.recipient_type === 'client' ? 'client' : 'employee',
+          quantity: q,
+          items,
+        };
+      });
+
+      const destState = destination_state || settings.seller_state;
+      const multiEval = evaluateMultiTierOrder({
+        tiersInput: hydratedTiers,
+        brandingMethod: normBranding,
+        destinationState: destState,
+        deadlineNum,
+        settings,
+        brandingOptions,
+        priceSlabs,
+      });
+
+      const primaryTier = multiEval.tiers[0];
+      const quote = await Quote.create({
+        quote_number: generateQuoteNumber(),
+        share_token: crypto.randomBytes(16).toString('hex'),
+        client_name: String(client_name || 'Corporate Client').trim(),
+        recipient_type: primaryTier.recipient_type,
+        raw_brief: String(raw_brief || ''),
+        confirmed_requirements: {
+          ...confirmed_requirements,
+          branding_method: normBranding,
+          destination_state: destState,
+          deadline_days: deadlineNum,
+        },
+        selected_option_type: 'multi_tier',
+        items: primaryTier.items,
+        quantity: multiEval.total_quantity,
+        tiers: multiEval.tiers,
+        logo_url: String(logo_url || ''),
+        split_delivery: null,
+        pricing_breakdown: {
+          ...primaryTier.pricing,
+          quantity: multiEval.total_quantity,
+          pre_tax_unit_paise: Math.round(
+            multiEval.combined_pre_tax_total_paise / multiEval.total_quantity
+          ),
+          active_gst_paise: Math.round(
+            multiEval.combined_gst_total_paise / multiEval.total_quantity
+          ),
+          final_unit_paise: Math.round(
+            multiEval.combined_grand_total_paise / multiEval.total_quantity
+          ),
+          grand_total_paise: multiEval.combined_grand_total_paise,
+          combined_pre_tax_total_paise: multiEval.combined_pre_tax_total_paise,
+          combined_gst_total_paise: multiEval.combined_gst_total_paise,
+          is_multi_tier: true,
+        },
+        tax_optimization: {
+          ...primaryTier.pricing.tax_optimization,
+          total_tax_savings_paise: multiEval.combined_tax_savings_paise,
+        },
+        delivery_estimate: multiEval.delivery,
+        impact_summary: multiEval.impact,
+        status: 'Draft',
+        version: 1,
+      });
+
+      return res.status(201).json({ quote });
+    }
+
+    // Standard single-tier quote creation
     if (!Array.isArray(product_ids) || product_ids.length === 0) {
       return res.status(400).json({ error: 'product_ids must be a non-empty array' });
     }
@@ -204,7 +464,6 @@ router.post('/', async (req, res) => {
       return res.status(404).json({ error: 'One or more selected products not found' });
     }
 
-    const normBranding = branding_method || 'none';
     const destState = destination_state || settings.seller_state;
     const recType = recipient_type === 'client' ? 'client' : 'employee';
 
@@ -227,7 +486,6 @@ router.post('/', async (req, res) => {
       brandingOptions,
     });
 
-    const deadlineNum = deadline_days != null ? Number(deadline_days) : null;
     const split = buildSplitMetadata({
       existingSplit: split_delivery,
       selectedItems,
@@ -261,6 +519,7 @@ router.post('/', async (req, res) => {
 
     const quote = await Quote.create({
       quote_number: generateQuoteNumber(),
+      share_token: crypto.randomBytes(16).toString('hex'),
       client_name: String(client_name || 'Corporate Client').trim(),
       recipient_type: recType,
       raw_brief: String(raw_brief || ''),
@@ -273,6 +532,7 @@ router.post('/', async (req, res) => {
       selected_option_type: String(selected_option_type || 'custom'),
       items: itemSnapshots,
       quantity: qtyNum,
+      tiers: [],
       logo_url: String(logo_url || ''),
       split_delivery: split,
       pricing_breakdown: pricing,
@@ -290,7 +550,75 @@ router.post('/', async (req, res) => {
   }
 });
 
-router.get('/:id', async (req, res) => {
+// Public shareable Impact Passport & Client Approval routes
+router.get('/shared/:token', async (req, res) => {
+  try {
+    const token = String(req.params.token || '').trim();
+    if (!/^[a-f0-9]{32}$/i.test(token)) {
+      return res.status(404).json({ error: 'Shared quote link not found' });
+    }
+    const quote = await Quote.findOne({ share_token: token }).lean();
+    if (!quote) {
+      return res.status(404).json({ error: 'Shared quote link not found' });
+    }
+    await enrichQuoteItems(quote);
+    return res.json({ quote });
+  } catch (err) {
+    console.error('GET /api/quotes/shared/:token error:', err);
+    return res.status(500).json({ error: 'Failed to load shared quote' });
+  }
+});
+
+router.get('/shared/:token/pdf', async (req, res) => {
+  try {
+    const token = String(req.params.token || '').trim();
+    if (!/^[a-f0-9]{32}$/i.test(token)) {
+      return res.status(404).json({ error: 'Shared quote link not found' });
+    }
+    const quote = await Quote.findOne({ share_token: token }).lean();
+    if (!quote) {
+      return res.status(404).json({ error: 'Shared quote link not found' });
+    }
+    return serveQuotePdfFile(quote, res);
+  } catch (err) {
+    console.error('GET /api/quotes/shared/:token/pdf error:', err);
+    return res.status(500).json({ error: 'Failed to serve quote PDF' });
+  }
+});
+
+router.post('/shared/:token/client-action', async (req, res) => {
+  try {
+    const { action, note = '' } = req.body || {};
+    if (!['Approved', 'Revision Requested'].includes(action)) {
+      return res.status(400).json({ error: 'action must be "Approved" or "Revision Requested"' });
+    }
+
+    const token = String(req.params.token || '').trim();
+    if (!/^[a-f0-9]{32}$/i.test(token)) {
+      return res.status(404).json({ error: 'Shared quote link not found' });
+    }
+
+    const quote = await Quote.findOne({ share_token: token });
+    if (!quote) {
+      return res.status(404).json({ error: 'Shared quote link not found' });
+    }
+
+    await recordClientActionOnQuote(quote, action, note);
+    return res.json({ quote });
+  } catch (err) {
+    if (err.statusCode) {
+      return res.status(err.statusCode).json({
+        error: err.message,
+        ...(err.shortfall_items ? { shortfall_items: err.shortfall_items } : {}),
+      });
+    }
+    console.error('POST /api/quotes/shared/:token/client-action error:', err);
+    return res.status(500).json({ error: 'Failed to record client action' });
+  }
+});
+
+// Admin-protected single-quote lookup
+router.get('/:id', adminAuth, async (req, res) => {
   try {
     const { id } = req.params;
     const query = mongoose.Types.ObjectId.isValid(id) ? { _id: id } : { quote_number: id };
@@ -298,23 +626,7 @@ router.get('/:id', async (req, res) => {
     if (!quote) {
       return res.status(404).json({ error: 'Quote not found' });
     }
-
-    const productIds = (quote.items || []).map((i) => i.product_id).filter(Boolean);
-    if (productIds.length > 0) {
-      const liveProds = await Product.find({ _id: { $in: productIds } })
-        .select('artisan_story category mockup_surface')
-        .lean();
-      const prodMap = new Map(liveProds.map((p) => [String(p._id), p]));
-      quote.items = quote.items.map((item) => {
-        const live = prodMap.get(String(item.product_id));
-        return {
-          ...item,
-          artisan_story: item.artisan_story || live?.artisan_story || '',
-          category: live?.category || item.category,
-        };
-      });
-    }
-
+    await enrichQuoteItems(quote);
     return res.json({ quote });
   } catch (err) {
     console.error('GET /api/quotes/:id error:', err);
@@ -345,16 +657,83 @@ router.put('/:id', adminAuth, async (req, res) => {
       if (!Number.isInteger(q) || q < 1) {
         return res.status(400).json({ error: 'quantity must be a positive integer' });
       }
-      quote.quantity = q;
+      if (!Array.isArray(quote.tiers) || quote.tiers.length === 0) {
+        quote.quantity = q;
+      }
     }
     if (recipient_type && ['employee', 'client'].includes(recipient_type)) {
       quote.recipient_type = recipient_type;
     }
 
-    const productIds = quote.items.map((i) => i.product_id);
+    const allIds =
+      Array.isArray(quote.tiers) && quote.tiers.length > 0
+        ? [
+            ...new Set(
+              quote.tiers.flatMap((t) => (t.items || []).map((i) => i.product_id))
+            ),
+          ]
+        : quote.items.map((i) => i.product_id);
+
     const { products, settings, brandingOptions, priceSlabs } =
-      await loadQuoteEngineContext(productIds);
+      await loadQuoteEngineContext(allIds);
     const productMap = new Map(products.map((p) => [String(p._id), p]));
+
+    const conf = quote.confirmed_requirements || {};
+    const normBranding = conf.branding_method || 'none';
+    const destState = conf.destination_state || settings.seller_state;
+    const deadlineNum = conf.deadline_days ? Number(conf.deadline_days) : null;
+
+    if (Array.isArray(quote.tiers) && quote.tiers.length > 0) {
+      const tiersInput = quote.tiers.map((t) => ({
+        tier_label: t.tier_label,
+        recipient_type: t.recipient_type,
+        quantity: t.quantity,
+        items: (t.items || []).map((snap) => ({
+          ...(productMap.get(String(snap.product_id)) || snap),
+          _id: snap.product_id,
+          qty_per_hamper: snap.qty_per_hamper || 1,
+        })),
+      }));
+      const multiEval = evaluateMultiTierOrder({
+        tiersInput,
+        brandingMethod: normBranding,
+        destinationState: destState,
+        deadlineNum,
+        settings,
+        brandingOptions,
+        priceSlabs,
+      });
+      const primary = multiEval.tiers[0];
+      quote.items = primary.items;
+      quote.tiers = multiEval.tiers;
+      quote.quantity = multiEval.total_quantity;
+      quote.pricing_breakdown = {
+        ...primary.pricing,
+        quantity: multiEval.total_quantity,
+        pre_tax_unit_paise: Math.round(
+          multiEval.combined_pre_tax_total_paise / multiEval.total_quantity
+        ),
+        active_gst_paise: Math.round(
+          multiEval.combined_gst_total_paise / multiEval.total_quantity
+        ),
+        final_unit_paise: Math.round(
+          multiEval.combined_grand_total_paise / multiEval.total_quantity
+        ),
+        grand_total_paise: multiEval.combined_grand_total_paise,
+        combined_pre_tax_total_paise: multiEval.combined_pre_tax_total_paise,
+        combined_gst_total_paise: multiEval.combined_gst_total_paise,
+        is_multi_tier: true,
+      };
+      quote.tax_optimization = {
+        ...primary.pricing.tax_optimization,
+        total_tax_savings_paise: multiEval.combined_tax_savings_paise,
+      };
+      quote.delivery_estimate = multiEval.delivery;
+      quote.impact_summary = multiEval.impact;
+      quote.version = (quote.version || 1) + 1;
+      await quote.save();
+      return res.json({ quote });
+    }
 
     const overrideMap = new Map();
     if (!sync_catalog_prices && Array.isArray(itemOverrides)) {
@@ -404,11 +783,6 @@ router.put('/:id', adminAuth, async (req, res) => {
         branding_methods: live?.branding_methods ?? ['none'],
       };
     });
-
-    const conf = quote.confirmed_requirements || {};
-    const normBranding = conf.branding_method || 'none';
-    const destState = conf.destination_state || settings.seller_state;
-    const deadlineNum = conf.deadline_days ? Number(conf.deadline_days) : null;
 
     const evaluated = evaluateHamperConfiguration({
       selectedItems: evalItems,
@@ -482,6 +856,95 @@ router.post('/:id/release', adminAuth, async (req, res) => {
       });
     }
 
+    if (!quote.share_token) {
+      quote.share_token = crypto.randomBytes(16).toString('hex');
+    }
+
+    const conf = quote.confirmed_requirements || {};
+    const normBranding = conf.branding_method || 'none';
+    const deadlineNum = conf.deadline_days ? Number(conf.deadline_days) : null;
+
+    if (Array.isArray(quote.tiers) && quote.tiers.length > 0) {
+      const allIds = [
+        ...new Set(quote.tiers.flatMap((t) => (t.items || []).map((i) => i.product_id))),
+      ];
+      const { products, settings, brandingOptions, priceSlabs } =
+        await loadQuoteEngineContext(allIds);
+      const productMap = new Map(products.map((p) => [String(p._id), p]));
+      const destState = conf.destination_state || settings.seller_state;
+
+      const tiersInput = quote.tiers.map((t) => ({
+        tier_label: t.tier_label,
+        recipient_type: t.recipient_type,
+        quantity: t.quantity,
+        items: (t.items || []).map((snap) => ({
+          ...(productMap.get(String(snap.product_id)) || snap),
+          _id: snap.product_id,
+          qty_per_hamper: snap.qty_per_hamper || 1,
+        })),
+      }));
+
+      const multiEval = evaluateMultiTierOrder({
+        tiersInput,
+        brandingMethod: normBranding,
+        destinationState: destState,
+        deadlineNum,
+        settings,
+        brandingOptions,
+        priceSlabs,
+      });
+
+      const reasons = [];
+      if (!multiEval.checks.passes_box_fit) reasons.push('One or more tiers exceed box capacity.');
+      if (!multiEval.checks.passes_branding) reasons.push('One or more tier items do not support selected branding.');
+      if (!multiEval.checks.passes_deadline) {
+        reasons.push(`Combined order requires ${multiEval.delivery.total_working_days} working days, missing ${deadlineNum}-day deadline.`);
+      }
+
+      if (!multiEval.all_checks_passed && !force_override) {
+        return res.status(400).json({ error: 'Release blocked', reasons, checks: multiEval.checks });
+      }
+
+      if (quote.status === 'Released') {
+        quote.version = (quote.version || 1) + 1;
+      }
+
+      const primary = multiEval.tiers[0];
+      quote.items = primary.items;
+      quote.tiers = multiEval.tiers;
+      quote.quantity = multiEval.total_quantity;
+      quote.pricing_breakdown = {
+        ...primary.pricing,
+        quantity: multiEval.total_quantity,
+        pre_tax_unit_paise: Math.round(
+          multiEval.combined_pre_tax_total_paise / multiEval.total_quantity
+        ),
+        active_gst_paise: Math.round(
+          multiEval.combined_gst_total_paise / multiEval.total_quantity
+        ),
+        final_unit_paise: Math.round(
+          multiEval.combined_grand_total_paise / multiEval.total_quantity
+        ),
+        grand_total_paise: multiEval.combined_grand_total_paise,
+        combined_pre_tax_total_paise: multiEval.combined_pre_tax_total_paise,
+        combined_gst_total_paise: multiEval.combined_gst_total_paise,
+        is_multi_tier: true,
+      };
+      quote.tax_optimization = {
+        ...primary.pricing.tax_optimization,
+        total_tax_savings_paise: multiEval.combined_tax_savings_paise,
+      };
+      quote.delivery_estimate = multiEval.delivery;
+      quote.impact_summary = multiEval.impact;
+      quote.status = 'Released';
+      quote.releasedAt = new Date();
+
+      const pdfMeta = await generateAndUploadQuotePdf(quote.toObject(), settings);
+      quote.pdf_url = pdfMeta.pdf_url;
+      await quote.save();
+      return res.json({ quote, pdf: pdfMeta });
+    }
+
     const productIds = quote.items.map((i) => i.product_id);
     const { products, settings, brandingOptions, priceSlabs } =
       await loadQuoteEngineContext(productIds);
@@ -506,10 +969,7 @@ router.post('/:id/release', adminAuth, async (req, res) => {
       };
     });
 
-    const conf = quote.confirmed_requirements || {};
-    const normBranding = conf.branding_method || 'none';
     const destState = conf.destination_state || settings.seller_state;
-    const deadlineNum = conf.deadline_days ? Number(conf.deadline_days) : null;
     const budgetIncludesGst =
       typeof conf.budget_includes_gst === 'boolean' ? conf.budget_includes_gst : true;
     const maxBudgetPaise = conf.max_budget_rupees
@@ -591,81 +1051,16 @@ router.post('/:id/release', adminAuth, async (req, res) => {
   }
 });
 
-router.get('/:id/pdf', async (req, res) => {
+router.get('/:id/pdf', adminAuth, async (req, res) => {
   try {
     const quote = await Quote.findById(req.params.id).lean();
     if (!quote) {
       return res.status(404).json({ error: 'Quote not found' });
     }
-    if (!quote.pdf_url) {
-      return res.status(404).json({ error: 'PDF not generated yet. Release the quote first.' });
-    }
-
-    const expectedLocalKey = `quotes/${quote.quote_number}-v${quote.version || 1}.pdf`;
-    const localPath = path.join(UPLOADS_DIR, expectedLocalKey);
-    if (fs.existsSync(localPath)) {
-      res.setHeader('Content-Type', 'application/pdf');
-      res.setHeader(
-        'Content-Disposition',
-        `inline; filename="${quote.quote_number}-v${quote.version || 1}.pdf"`
-      );
-      return fs.createReadStream(localPath).pipe(res);
-    }
-
-    return res.redirect(quote.pdf_url);
+    return serveQuotePdfFile(quote, res);
   } catch (err) {
     console.error('GET /api/quotes/:id/pdf error:', err);
     return res.status(500).json({ error: 'Failed to serve quote PDF' });
-  }
-});
-
-router.post('/:id/client-action', async (req, res) => {
-  try {
-    const { action, note = '' } = req.body || {};
-    if (!['Approved', 'Revision Requested'].includes(action)) {
-      return res.status(400).json({ error: 'action must be "Approved" or "Revision Requested"' });
-    }
-
-    const quote = await Quote.findById(req.params.id);
-    if (!quote) {
-      return res.status(404).json({ error: 'Quote not found' });
-    }
-
-    if (quote.status === 'Draft') {
-      return res.status(400).json({ error: 'Draft quotes must be released by Admin before client action.' });
-    }
-
-    // Reserve/deduct inventory once upon initial approval
-    if (action === 'Approved' && !quote.stock_reserved) {
-      for (const item of quote.items || []) {
-        const qtyNeeded = (item.qty_per_hamper || 1) * quote.quantity;
-        const prod = await Product.findById(item.product_id);
-        if (prod) {
-          prod.stock = Math.max(0, (prod.stock || 0) - qtyNeeded);
-          await prod.save();
-        }
-      }
-      quote.stock_reserved = true;
-    }
-
-    quote.status = action;
-    if (note && String(note).trim()) {
-      quote.client_feedback = String(note).trim();
-    }
-    quote.client_action_history = [
-      ...(quote.client_action_history || []),
-      {
-        action,
-        note: String(note || '').trim(),
-        at: new Date(),
-      },
-    ];
-
-    await quote.save();
-    return res.json({ quote });
-  } catch (err) {
-    console.error('POST /api/quotes/:id/client-action error:', err);
-    return res.status(500).json({ error: 'Failed to record client action' });
   }
 });
 
@@ -678,16 +1073,19 @@ router.patch('/:id/status', adminAuth, async (req, res) => {
       });
     }
 
-    const quote = await Quote.findByIdAndUpdate(
-      req.params.id,
-      { $set: { status } },
-      { new: true }
-    ).lean();
-
+    const quote = await Quote.findById(req.params.id);
     if (!quote) {
       return res.status(404).json({ error: 'Quote not found' });
     }
-    return res.json({ quote });
+
+    let stockRestored = false;
+    if (ROLLBACK_STATUSES.has(status) && quote.stock_reserved) {
+      stockRestored = await releaseReservedStockOnQuote(quote);
+    }
+
+    quote.status = status;
+    await quote.save();
+    return res.json({ quote, stock_restored: stockRestored });
   } catch (err) {
     console.error('PATCH /api/quotes/:id/status error:', err);
     return res.status(500).json({ error: 'Failed to update order status' });
