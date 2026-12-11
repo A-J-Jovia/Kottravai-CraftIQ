@@ -1,20 +1,34 @@
 import React, { Suspense, useCallback, useEffect, useState } from 'react';
-import { Menu, X, RefreshCw } from 'lucide-react';
+import { Menu, X, RefreshCw, LogIn, LogOut, FileText } from 'lucide-react';
+import HomePage from './components/HomePage';
 import BuyerFlow from './components/BuyerFlow';
-import { ShimmerSkeleton } from './components/MotionPrimitives';
+import BuyerAuthModal from './components/BuyerAuthModal';
 import { apiUrl } from './utils/api';
 
 const CatalogExplorer = React.lazy(() => import('./components/CatalogExplorer'));
 const AdminPanel = React.lazy(() => import('./components/AdminPanel'));
 const ImpactPassport = React.lazy(() => import('./components/ImpactPassport'));
 const ArtisanPortal = React.lazy(() => import('./components/ArtisanPortal'));
+const MyQuotesPage = React.lazy(() => import('./components/MyQuotesPage'));
 
 function extractImpactTokenFromPath() {
   const match = window.location.pathname.match(/^\/impact\/([^/]+)\/?$/);
   return match ? decodeURIComponent(match[1]) : null;
 }
 
+function getInitialTabFromPath() {
+  const p = window.location.pathname;
+  if (p.startsWith('/impact/')) return 'impact';
+  if (p === '/quote') return 'buyer';
+  if (p === '/catalog') return 'catalog';
+  if (p === '/artisan') return 'artisan';
+  if (p === '/my-quotes') return 'my-quotes';
+  if (p === '/admin') return 'admin';
+  return 'home';
+}
+
 const NAV_ITEMS = [
+  { id: 'home', label: 'Home' },
   { id: 'buyer', label: 'Quote Studio' },
   { id: 'catalog', label: 'Gift Catalog' },
   { id: 'artisan', label: 'Artisan Hub' },
@@ -22,17 +36,77 @@ const NAV_ITEMS = [
   { id: 'admin', label: 'Admin Portal' },
 ];
 
+function KottravaiMark({ className = 'h-5 w-5' }) {
+  return (
+    <svg viewBox="0 0 32 32" className={className} fill="none">
+      <path
+        d="M16 5C11.5 10 8.5 14.5 8.5 19C8.5 23.4 11.9 27 16 27C20.1 27 23.5 23.4 23.5 19C23.5 14.5 20.5 10 16 5Z"
+        stroke="#FFFFFF"
+        strokeWidth="2"
+        fill="rgba(255,255,255,0.12)"
+      />
+      <path
+        d="M16 10V24M16 16L20 13M16 19.5L12 16"
+        stroke="#FDE68A"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
 function TabFallback() {
   return (
-    <div className="mx-auto max-w-7xl px-4 sm:px-6 py-10 space-y-5">
-      <div className="rounded-2xl border border-stone-200 bg-white p-6 space-y-3">
-        <ShimmerSkeleton className="h-6 w-56 rounded-lg" />
-        <ShimmerSkeleton className="h-4 w-96 max-w-full rounded-lg" />
+    <div className="mx-auto max-w-4xl px-4 py-20 flex flex-col items-center justify-center text-center space-y-3">
+      <div className="h-10 w-10 rounded-xl bg-emerald-900 flex items-center justify-center">
+        <KottravaiMark className="h-5 w-5" />
       </div>
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <ShimmerSkeleton className="h-60 rounded-2xl" />
-        <ShimmerSkeleton className="h-60 rounded-2xl" />
-        <ShimmerSkeleton className="h-60 rounded-2xl" />
+      <p className="text-sm font-semibold text-gray-800">Loading Kottravai CraftIQ...</p>
+      <div className="w-44 h-1.5 rounded-full bg-stone-200 overflow-hidden">
+        <div className="h-full w-1/2 rounded-full bg-emerald-800 animate-pulse" />
+      </div>
+    </div>
+  );
+}
+
+function BrandedSplashLoader({ slowLoad, onRetry }) {
+  return (
+    <div className="min-h-screen bg-[#FAF8F5] flex flex-col items-center justify-center px-6 text-center">
+      <div className="w-full max-w-md rounded-2xl border border-stone-200 bg-white p-8 shadow-card space-y-5">
+        <div className="mx-auto h-12 w-12 rounded-xl bg-emerald-900 flex items-center justify-center">
+          <KottravaiMark className="h-6 w-6" />
+        </div>
+        <div className="space-y-1.5">
+          <h1 className="font-display text-2xl font-bold text-gray-900">
+            Kottravai CraftIQ
+          </h1>
+          <p className="text-sm text-gray-600">
+            Connecting to Tamil Nadu artisan catalog...
+          </p>
+        </div>
+
+        <div className="w-full h-2 rounded-full bg-stone-100 overflow-hidden border border-stone-200">
+          <div className="h-full w-2/3 rounded-full bg-emerald-800 animate-pulse" />
+        </div>
+
+        {slowLoad ? (
+          <div className="space-y-2.5 pt-1">
+            <p className="text-xs text-amber-800">
+              Server is waking up from idle sleep. Hang tight or retry now.
+            </p>
+            <button
+              type="button"
+              onClick={onRetry}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-900 hover:bg-emerald-800 text-white font-semibold px-4 py-2 text-xs"
+            >
+              <RefreshCw className="h-3.5 w-3.5" /> Retry Connection
+            </button>
+          </div>
+        ) : (
+          <p className="text-xs text-gray-400">
+            Loading live stock, GST slabs &amp; craft clusters
+          </p>
+        )}
       </div>
     </div>
   );
@@ -40,7 +114,7 @@ function TabFallback() {
 
 export default function App() {
   const initialToken = extractImpactTokenFromPath();
-  const [activeTab, setActiveTab] = useState(initialToken ? 'impact' : 'buyer');
+  const [activeTab, setActiveTab] = useState(getInitialTabFromPath);
   const [activeShareToken, setActiveShareToken] = useState(initialToken);
   const [catalogCategoryJump, setCatalogCategoryJump] = useState('All');
 
@@ -49,11 +123,23 @@ export default function App() {
   const [brandingOptions, setBrandingOptions] = useState([]);
   const [health, setHealth] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [slowLoad, setSlowLoad] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [catalogError, setCatalogError] = useState('');
 
   const [externalStep, setExternalStep] = useState(null);
+  const [initialBriefText, setInitialBriefText] = useState('');
+  const [initialCustomizeProduct, setInitialCustomizeProduct] = useState(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  // Buyer Auth State (optional, zero gate on guests)
+  const [buyerToken, setBuyerToken] = useState(
+    () => sessionStorage.getItem('kottravai_buyer_token') || ''
+  );
+  const [buyerUser, setBuyerUser] = useState(null);
+  const [myQuotes, setMyQuotes] = useState([]);
+  const [loadingMyQuotes, setLoadingMyQuotes] = useState(false);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
 
   const loadWorkspaceData = useCallback(async (isManual = false) => {
     if (isManual) setRefreshing(true);
@@ -81,6 +167,7 @@ export default function App() {
     } finally {
       setLoading(false);
       setRefreshing(false);
+      setSlowLoad(false);
     }
   }, []);
 
@@ -89,14 +176,60 @@ export default function App() {
   }, [loadWorkspaceData]);
 
   useEffect(() => {
+    if (!loading) return undefined;
+    const timer = setTimeout(() => setSlowLoad(true), 10000);
+    return () => clearTimeout(timer);
+  }, [loading]);
+
+  const loadBuyerSession = useCallback(async (tok) => {
+    if (!tok) {
+      setBuyerUser(null);
+      setMyQuotes([]);
+      return;
+    }
+    setLoadingMyQuotes(true);
+    try {
+      const [meRes, qRes] = await Promise.all([
+        fetch(apiUrl('/api/auth/me'), {
+          headers: { Authorization: `Bearer ${tok}` },
+        }),
+        fetch(apiUrl('/api/quotes/mine'), {
+          headers: { Authorization: `Bearer ${tok}` },
+        }),
+      ]);
+      if (meRes.status === 401 || qRes.status === 401) {
+        sessionStorage.removeItem('kottravai_buyer_token');
+        setBuyerToken('');
+        setBuyerUser(null);
+        setMyQuotes([]);
+        return;
+      }
+      if (meRes.ok) {
+        const meData = await meRes.json();
+        setBuyerUser(meData.user);
+      }
+      if (qRes.ok) {
+        const qData = await qRes.json();
+        setMyQuotes(qData.quotes || []);
+      }
+    } catch {
+      // Ignore silent session refresh failures
+    } finally {
+      setLoadingMyQuotes(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (buyerToken) {
+      loadBuyerSession(buyerToken);
+    }
+  }, [buyerToken, loadBuyerSession]);
+
+  useEffect(() => {
     const onPopState = () => {
       const tok = extractImpactTokenFromPath();
-      if (tok) {
-        setActiveShareToken(tok);
-        setActiveTab('impact');
-      } else {
-        setActiveTab((prev) => (prev === 'impact' ? 'buyer' : prev));
-      }
+      if (tok) setActiveShareToken(tok);
+      setActiveTab(getInitialTabFromPath());
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
@@ -106,17 +239,24 @@ export default function App() {
     (tabId, shareTokenOverride = null) => {
       setActiveTab(tabId);
       setMobileMenuOpen(false);
-      if (tabId === 'impact') {
+      let nextPath = '/';
+      if (tabId === 'buyer') nextPath = '/quote';
+      else if (tabId === 'catalog') nextPath = '/catalog';
+      else if (tabId === 'artisan') nextPath = '/artisan';
+      else if (tabId === 'my-quotes') nextPath = '/my-quotes';
+      else if (tabId === 'admin') nextPath = '/admin';
+      else if (tabId === 'impact') {
         const tokenToUse = shareTokenOverride || activeShareToken;
         if (tokenToUse) {
           setActiveShareToken(tokenToUse);
-          const targetPath = `/impact/${encodeURIComponent(tokenToUse)}`;
-          if (window.location.pathname !== targetPath) {
-            window.history.pushState({}, '', targetPath);
-          }
+          nextPath = `/impact/${encodeURIComponent(tokenToUse)}`;
+        } else {
+          nextPath = '/impact';
         }
-      } else if (window.location.pathname.startsWith('/impact/')) {
-        window.history.pushState({}, '', '/');
+      }
+
+      if (window.location.pathname !== nextPath) {
+        window.history.pushState({}, '', nextPath);
       }
     },
     [activeShareToken]
@@ -130,17 +270,26 @@ export default function App() {
     [navigateTab]
   );
 
-  const handleQuoteCreated = useCallback((quote) => {
-    if (quote?.share_token) setActiveShareToken(quote.share_token);
-  }, []);
+  const handleQuoteCreated = useCallback(
+    (quote) => {
+      if (quote?.share_token) setActiveShareToken(quote.share_token);
+      if (buyerToken) loadBuyerSession(buyerToken);
+    },
+    [buyerToken, loadBuyerSession]
+  );
 
-  const handleQuoteReleased = useCallback((quote) => {
-    if (quote?.share_token) setActiveShareToken(quote.share_token);
-  }, []);
+  const handleQuoteReleased = useCallback(
+    (quote) => {
+      if (quote?.share_token) setActiveShareToken(quote.share_token);
+      if (buyerToken) loadBuyerSession(buyerToken);
+    },
+    [buyerToken, loadBuyerSession]
+  );
 
   const handleQuoteApproved = useCallback(() => {
     loadWorkspaceData(false);
-  }, [loadWorkspaceData]);
+    if (buyerToken) loadBuyerSession(buyerToken);
+  }, [loadWorkspaceData, buyerToken, loadBuyerSession]);
 
   const handleBrowseCategory = useCallback(
     (cat) => {
@@ -149,6 +298,39 @@ export default function App() {
     },
     [navigateTab]
   );
+
+  const handleStartBriefPreset = useCallback(
+    (briefText) => {
+      setInitialBriefText(briefText);
+      setExternalStep(1);
+      navigateTab('buyer');
+    },
+    [navigateTab]
+  );
+
+  const handleCustomizeProduct = useCallback(
+    (prod) => {
+      setInitialCustomizeProduct(prod);
+      navigateTab('buyer');
+    },
+    [navigateTab]
+  );
+
+  const handleBuyerLogout = useCallback(() => {
+    sessionStorage.removeItem('kottravai_buyer_token');
+    setBuyerToken('');
+    setBuyerUser(null);
+    setMyQuotes([]);
+  }, []);
+
+  if (loading && products.length === 0) {
+    return (
+      <BrandedSplashLoader
+        slowLoad={slowLoad}
+        onRetry={() => loadWorkspaceData(true)}
+      />
+    );
+  }
 
   const mongoOk = Boolean(health?.mongodb?.connected);
 
@@ -177,28 +359,15 @@ export default function App() {
 
       {/* Single Clean 68px Main Header */}
       <header className="sticky top-0 z-40 bg-white border-b border-stone-200 shadow-sm">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 h-[68px] flex items-center justify-between gap-6">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 h-[68px] flex items-center justify-between gap-4">
           {/* Logo */}
           <button
             type="button"
-            onClick={() => navigateTab('buyer')}
+            onClick={() => navigateTab('home')}
             className="flex items-center gap-2.5 text-left shrink-0"
           >
             <div className="h-9 w-9 rounded-lg bg-emerald-900 flex items-center justify-center">
-              <svg viewBox="0 0 32 32" className="h-5 w-5" fill="none">
-                <path
-                  d="M16 5C11.5 10 8.5 14.5 8.5 19C8.5 23.4 11.9 27 16 27C20.1 27 23.5 23.4 23.5 19C23.5 14.5 20.5 10 16 5Z"
-                  stroke="#FFFFFF"
-                  strokeWidth="2"
-                  fill="rgba(255,255,255,0.12)"
-                />
-                <path
-                  d="M16 10V24M16 16L20 13M16 19.5L12 16"
-                  stroke="#FDE68A"
-                  strokeWidth="1.8"
-                  strokeLinecap="round"
-                />
-              </svg>
+              <KottravaiMark className="h-5 w-5" />
             </div>
             <div>
               <span className="font-display text-xl font-bold tracking-tight text-gray-900 block leading-none">
@@ -211,7 +380,7 @@ export default function App() {
           </button>
 
           {/* Desktop Spaced Text Nav */}
-          <nav className="hidden md:flex items-center gap-6 lg:gap-8 h-full">
+          <nav className="hidden lg:flex items-center gap-6 h-full">
             {NAV_ITEMS.map((item) => {
               const active = activeTab === item.id;
               return (
@@ -232,20 +401,58 @@ export default function App() {
             })}
           </nav>
 
-          {/* Mobile Hamburger Trigger */}
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen((v) => !v)}
-            className="md:hidden inline-flex items-center justify-center rounded-lg border border-stone-200 p-2 text-gray-700 hover:bg-stone-50"
-            aria-label="Toggle navigation menu"
-          >
-            {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-          </button>
+          {/* Right Account / My Quotes Action */}
+          <div className="flex items-center gap-2 shrink-0">
+            {buyerUser ? (
+              <div className="hidden sm:flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => navigateTab('my-quotes')}
+                  className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    activeTab === 'my-quotes'
+                      ? 'border-emerald-800 bg-emerald-900 text-white'
+                      : 'border-emerald-700 bg-emerald-50 text-emerald-900 hover:bg-emerald-100'
+                  }`}
+                >
+                  <FileText className="h-3.5 w-3.5" />
+                  <span>My Quotes ({myQuotes.length})</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleBuyerLogout}
+                  title={`Signed in as ${buyerUser.company_name || buyerUser.name} — Sign Out`}
+                  className="inline-flex items-center gap-1 rounded-lg border border-stone-200 px-2.5 py-1.5 text-xs font-medium text-gray-600 hover:bg-stone-50"
+                >
+                  <span className="max-w-[90px] truncate">{buyerUser.company_name || buyerUser.name}</span>
+                  <LogOut className="h-3.5 w-3.5 text-gray-500" />
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setAuthModalOpen(true)}
+                className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white hover:border-emerald-700 hover:text-emerald-900 px-3.5 py-2 text-xs font-semibold text-gray-800 transition-colors"
+              >
+                <LogIn className="h-3.5 w-3.5 text-emerald-800" />
+                <span>Sign In</span>
+              </button>
+            )}
+
+            {/* Mobile Hamburger Trigger */}
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((v) => !v)}
+              className="lg:hidden inline-flex items-center justify-center rounded-lg border border-stone-200 p-2 text-gray-700 hover:bg-stone-50"
+              aria-label="Toggle navigation menu"
+            >
+              {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            </button>
+          </div>
         </div>
 
         {/* Mobile Drawer */}
         {mobileMenuOpen && (
-          <div className="md:hidden border-t border-stone-200 bg-white px-4 py-3 space-y-1">
+          <div className="lg:hidden border-t border-stone-200 bg-white px-4 py-3 space-y-1">
             {NAV_ITEMS.map((item) => {
               const active = activeTab === item.id;
               return (
@@ -254,15 +461,44 @@ export default function App() {
                   type="button"
                   onClick={() => navigateTab(item.id)}
                   className={`w-full text-left rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors ${
-                    active
-                      ? 'bg-emerald-50 text-emerald-900'
-                      : 'text-gray-700 hover:bg-stone-50'
+                    active ? 'bg-emerald-50 text-emerald-900' : 'text-gray-700 hover:bg-stone-50'
                   }`}
                 >
                   {item.label}
                 </button>
               );
             })}
+            <div className="pt-2 border-t border-stone-200">
+              {buyerUser ? (
+                <div className="flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => navigateTab('my-quotes')}
+                    className="flex-1 rounded-lg bg-emerald-50 px-3 py-2 text-left text-sm font-semibold text-emerald-900"
+                  >
+                    My Quotes ({myQuotes.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleBuyerLogout}
+                    className="rounded-lg border border-stone-200 px-3 py-2 text-xs font-semibold text-gray-700"
+                  >
+                    Sign Out
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    setAuthModalOpen(true);
+                  }}
+                  className="w-full rounded-lg bg-emerald-900 py-2.5 text-sm font-semibold text-white"
+                >
+                  Sign In / Create Buyer Account
+                </button>
+              )}
+            </div>
           </div>
         )}
       </header>
@@ -284,6 +520,16 @@ export default function App() {
           </div>
         )}
 
+        {activeTab === 'home' && (
+          <HomePage
+            products={products}
+            onOpenQuoteStudio={() => navigateTab('buyer')}
+            onStartBriefPreset={handleStartBriefPreset}
+            onOpenCatalog={handleBrowseCategory}
+            onCustomizeProduct={handleCustomizeProduct}
+          />
+        )}
+
         {activeTab === 'buyer' && (
           <BuyerFlow
             products={products}
@@ -293,6 +539,12 @@ export default function App() {
             onQuoteCreated={handleQuoteCreated}
             onOpenAdmin={() => navigateTab('admin')}
             onBrowseCategory={handleBrowseCategory}
+            buyerUser={buyerUser}
+            buyerToken={buyerToken}
+            initialBriefText={initialBriefText}
+            onBriefConsumed={() => setInitialBriefText('')}
+            initialCustomizeProduct={initialCustomizeProduct}
+            onCustomizeConsumed={() => setInitialCustomizeProduct(null)}
           />
         )}
 
@@ -329,6 +581,23 @@ export default function App() {
           </Suspense>
         )}
 
+        {activeTab === 'my-quotes' && (
+          <Suspense fallback={<TabFallback />}>
+            <MyQuotesPage
+              buyerUser={buyerUser}
+              quotes={myQuotes}
+              loading={loadingMyQuotes}
+              onRefresh={() => loadBuyerSession(buyerToken)}
+              onOpenAuth={() => setAuthModalOpen(true)}
+              onStartNewQuote={() => {
+                setExternalStep(1);
+                navigateTab('buyer');
+              }}
+              onOpenImpactPassport={handleOpenImpactPassport}
+            />
+          </Suspense>
+        )}
+
         {activeTab === 'admin' && (
           <Suspense fallback={<TabFallback />}>
             <AdminPanel
@@ -352,6 +621,16 @@ export default function App() {
           <span>Tamil Nadu Artisan Clusters · ISAII INNOVEX &apos;26</span>
         </div>
       </footer>
+
+      <BuyerAuthModal
+        open={authModalOpen}
+        onClose={() => setAuthModalOpen(false)}
+        onAuthSuccess={(tok, usr) => {
+          setBuyerToken(tok);
+          setBuyerUser(usr);
+          loadBuyerSession(tok);
+        }}
+      />
     </div>
   );
 }

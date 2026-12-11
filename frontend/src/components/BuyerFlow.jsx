@@ -144,6 +144,12 @@ export default function BuyerFlow({
   onQuoteCreated,
   onOpenAdmin,
   onBrowseCategory,
+  buyerUser = null,
+  buyerToken = '',
+  initialBriefText = '',
+  onBriefConsumed,
+  initialCustomizeProduct = null,
+  onCustomizeConsumed,
 }) {
   const { addToast } = useToast();
 
@@ -206,6 +212,40 @@ export default function BuyerFlow({
       onExternalStepHandled?.();
     }
   }, [externalStep, onExternalStepHandled]);
+
+  useEffect(() => {
+    if (buyerUser) {
+      setReqs((prev) => ({
+        ...prev,
+        client_name:
+          prev.client_name === 'Corporate Client' || !prev.client_name
+            ? buyerUser.company_name || buyerUser.name || 'Corporate Client'
+            : prev.client_name,
+        destination_state: buyerUser.default_state || prev.destination_state,
+      }));
+    }
+  }, [buyerUser]);
+
+  useEffect(() => {
+    if (initialBriefText) {
+      setRawBrief(initialBriefText);
+      setActiveStep(1);
+      onBriefConsumed?.();
+    }
+  }, [initialBriefText, onBriefConsumed]);
+
+  useEffect(() => {
+    if (initialCustomizeProduct?._id) {
+      const pid = String(initialCustomizeProduct._id);
+      setSelectedOptionType('custom');
+      setBuilderProductIds([pid]);
+      setSavedQuote(null);
+      setActiveStep(4);
+      runBuilderCheck([pid]);
+      onCustomizeConsumed?.();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialCustomizeProduct]);
 
   const productMap = useMemo(
     () => new Map(products.map((p) => [String(p._id), p])),
@@ -553,9 +593,13 @@ export default function BuyerFlow({
           ]
         : [];
 
+      const headers = { 'Content-Type': 'application/json' };
+      if (buyerToken) {
+        headers.Authorization = `Bearer ${buyerToken}`;
+      }
       const res = await fetch(apiUrl('/api/quotes'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           client_name: reqs.client_name || 'Corporate Client',
           recipient_type: reqs.recipient_type,

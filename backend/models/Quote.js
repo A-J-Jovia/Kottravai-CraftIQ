@@ -81,6 +81,12 @@ const quoteSchema = new mongoose.Schema({
     index: true,
     default: () => crypto.randomBytes(16).toString('hex'),
   },
+  user_id: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    default: null,
+    index: true,
+  },
   client_name: {
     type: String,
     default: 'Corporate Client',

@@ -20,6 +20,7 @@ const settingsRouter = require('./routes/settings');
 const brandingRouter = require('./routes/branding');
 const artisansRouter = require('./routes/artisans');
 const adminRouter = require('./routes/admin');
+const authRouter = require('./routes/auth');
 const { getStorageMode, UPLOADS_DIR } = require('./services/storageService');
 
 const app = express();
@@ -89,6 +90,7 @@ app.use('/api/products', productsRouter);
 app.use('/api/settings', settingsRouter);
 app.use('/api/branding', brandingRouter);
 app.use('/api/artisans', artisansRouter);
+app.use('/api/auth', apiWriteLimiter, authRouter);
 app.use('/api/admin/login', adminLoginLimiter);
 app.use('/api/admin', adminRouter);
 

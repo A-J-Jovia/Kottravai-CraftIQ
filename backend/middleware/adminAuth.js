@@ -71,4 +71,5 @@ module.exports = {
   signAdminToken,
   verifyAdminPassword,
   getAdminPasswordHash,
+  getJwtSecret,
 };

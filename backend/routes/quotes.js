@@ -5,11 +5,13 @@ const path = require('path');
 const mongoose = require('mongoose');
 
 const Quote = require('../models/Quote');
+const User = require('../models/User');
 const Product = require('../models/Product');
 const Settings = require('../models/Settings');
 const BrandingOption = require('../models/BrandingOption');
 const PriceSlab = require('../models/PriceSlab');
 const { adminAuth } = require('../middleware/adminAuth');
+const { buyerAuth, optionalBuyerAuth } = require('../middleware/buyerAuth');
 const {
   getUnitPricePaise,
   calculateBudgetAndTax,
@@ -438,6 +440,34 @@ async function recordClientActionOnQuote(quote, action, note = '') {
   return quote;
 }
 
+function escapeRegExp(str) {
+  return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+// Buyer-protected route to fetch all quotes belonging to logged-in buyer
+router.get('/mine', buyerAuth, async (req, res) => {
+  try {
+    const user = await User.findById(req.buyer.userId).lean();
+    if (!user) {
+      return res.status(404).json({ error: 'User account not found' });
+    }
+    const conditions = [{ user_id: user._id }];
+    if (user.company_name && user.company_name.trim()) {
+      conditions.push({
+        client_name: new RegExp(`^${escapeRegExp(user.company_name.trim())}$`, 'i'),
+      });
+    }
+    const rawQuotes = await Quote.find({ $or: conditions })
+      .sort({ createdAt: -1 })
+      .lean();
+    const quotes = await Promise.all(rawQuotes.map((q) => refreshQuoteMediaUrls({ ...q })));
+    return res.json({ quotes });
+  } catch (err) {
+    console.error('GET /api/quotes/mine error:', err);
+    return res.status(500).json({ error: 'Failed to load your quotes' });
+  }
+});
+
 // Admin-protected quote listing
 router.get('/', adminAuth, async (req, res) => {
   try {
@@ -449,8 +479,8 @@ router.get('/', adminAuth, async (req, res) => {
   }
 });
 
-// Public buyer endpoint to save a Draft quote (single-tier or multi-tier)
-router.post('/', async (req, res) => {
+// Public buyer endpoint to save a Draft quote (single-tier or multi-tier); attaches user_id when signed in
+router.post('/', optionalBuyerAuth, async (req, res) => {
   try {
     const {
       client_name = 'Corporate Client',
@@ -521,6 +551,7 @@ router.post('/', async (req, res) => {
       const quote = await Quote.create({
         quote_number: generateQuoteNumber(),
         share_token: crypto.randomBytes(16).toString('hex'),
+        user_id: req.buyer?.userId || null,
         client_name: String(client_name || 'Corporate Client').trim(),
         recipient_type: primaryTier.recipient_type,
         raw_brief: String(raw_brief || ''),
@@ -644,6 +675,7 @@ router.post('/', async (req, res) => {
     const quote = await Quote.create({
       quote_number: generateQuoteNumber(),
       share_token: crypto.randomBytes(16).toString('hex'),
+      user_id: req.buyer?.userId || null,
       client_name: String(client_name || 'Corporate Client').trim(),
       recipient_type: recType,
       raw_brief: String(raw_brief || ''),
