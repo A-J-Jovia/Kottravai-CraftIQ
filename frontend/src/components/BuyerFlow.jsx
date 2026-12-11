@@ -172,6 +172,7 @@ export default function BuyerFlow({
   const [nlFeedback, setNlFeedback] = useState('');
   const [nlError, setNlError] = useState('');
   const [logoUrl, setLogoUrl] = useState('');
+  const [logoKey, setLogoKey] = useState('');
   const [clientNameInput, setClientNameInput] = useState('TechCorp India Pvt Ltd');
   const [savingQuote, setSavingQuote] = useState(false);
   const [savedQuote, setSavedQuote] = useState(null);
@@ -549,6 +550,7 @@ export default function BuyerFlow({
           destination_state: reqs.destination_state,
           deadline_days: reqs.deadline_days ? Number(reqs.deadline_days) : null,
           logo_url: logoUrl,
+          logo_key: logoKey,
           split_delivery: splitBanner
             ? { total_requested_qty: splitBanner.original_qty }
             : null,
@@ -1201,6 +1203,7 @@ export default function BuyerFlow({
                                 category={item.category}
                                 mockupSurface={item.mockup_surface}
                                 name={item.name}
+                                imageUrl={item.image_url}
                                 size="sm"
                                 className="shrink-0"
                               />
@@ -1511,6 +1514,7 @@ export default function BuyerFlow({
                             category={item.category}
                             mockupSurface={item.mockup_surface}
                             name={item.name}
+                            imageUrl={item.image_url}
                             size="sm"
                             className="shrink-0"
                           />
@@ -1843,6 +1847,11 @@ export default function BuyerFlow({
                           className="font-mono text-xl font-extrabold text-terracotta-700"
                         />
                       </div>
+                      {multiTierCheck.split_delivery?.guidance && (
+                        <div className="rounded-xl border border-amber-500/40 bg-amber-50 p-2.5 text-[11px] font-medium text-amber-950">
+                          <strong>Deadline Split Advisory:</strong> {multiTierCheck.split_delivery.guidance}
+                        </div>
+                      )}
                     </div>
                   </div>
                 ) : (
@@ -1943,7 +1952,10 @@ export default function BuyerFlow({
                   items={builderCheck?.items || []}
                   brandingMethod={reqs.branding_method}
                   logoUrl={logoUrl}
-                  onLogoUploaded={(url) => setLogoUrl(url)}
+                  onLogoUploaded={(url, key) => {
+                    setLogoUrl(url);
+                    setLogoKey(key || '');
+                  }}
                 />
 
                 <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-sm">

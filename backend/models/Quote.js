@@ -115,6 +115,24 @@ const quoteSchema = new mongoose.Schema({
     type: String,
     default: '',
   },
+  logo_key: {
+    type: String,
+    default: '',
+  },
+  parent_quote_id: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Quote',
+    default: null,
+  },
+  child_quote_id: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Quote',
+    default: null,
+  },
+  batch_label: {
+    type: String,
+    default: '',
+  },
   split_delivery: {
     type: mongoose.Schema.Types.Mixed,
     default: null,
@@ -136,6 +154,10 @@ const quoteSchema = new mongoose.Schema({
     default: {},
   },
   pdf_url: {
+    type: String,
+    default: '',
+  },
+  pdf_key: {
     type: String,
     default: '',
   },

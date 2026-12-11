@@ -4,6 +4,7 @@ const Settings = require('../models/Settings');
 const BrandingOption = require('../models/BrandingOption');
 const PriceSlab = require('../models/PriceSlab');
 const { adminAuth } = require('../middleware/adminAuth');
+const { getFreshUrl } = require('../services/storageService');
 
 const router = express.Router();
 
@@ -50,10 +51,15 @@ router.get('/', async (req, res) => {
       return acc;
     }, {});
 
-    const enrichedProducts = products.map((product) => ({
-      ...product,
-      price_slabs: slabsByProduct[String(product._id)] || [],
-    }));
+    const enrichedProducts = await Promise.all(
+      products.map(async (product) => ({
+        ...product,
+        image_url: product.image_key
+          ? await getFreshUrl(product.image_key, product.image_url || '')
+          : product.image_url || null,
+        price_slabs: slabsByProduct[String(product._id)] || [],
+      }))
+    );
 
     return res.json({
       count: enrichedProducts.length,
@@ -104,12 +110,19 @@ router.put('/:id', adminAuth, async (req, res) => {
       'tags',
       'branding_methods',
       'mockup_surface',
+      'image_url',
+      'image_key',
+      'live_status_note',
+      'is_simulated',
     ];
     const updates = {};
     for (const key of allowedFields) {
       if (req.body[key] !== undefined) {
         updates[key] = req.body[key];
       }
+    }
+    if (req.body.is_simulated === undefined && Object.keys(updates).length > 0) {
+      updates.is_simulated = false;
     }
     if (updates.price_paise !== undefined) {
       updates.price_paise = Math.round(Number(updates.price_paise));
@@ -158,7 +171,13 @@ router.put('/:id', adminAuth, async (req, res) => {
       updatedSlabs = await PriceSlab.find({ product_id: req.params.id }).sort({ min_qty: 1 }).lean();
     }
 
-    return res.json({ product: { ...product, price_slabs: updatedSlabs } });
+    const freshImageUrl = product.image_key
+      ? await getFreshUrl(product.image_key, product.image_url || '')
+      : product.image_url || null;
+
+    return res.json({
+      product: { ...product, image_url: freshImageUrl, price_slabs: updatedSlabs },
+    });
   } catch (err) {
     console.error('PUT /api/products/:id error:', err);
     return res.status(400).json({ error: err.message || 'Failed to update product' });

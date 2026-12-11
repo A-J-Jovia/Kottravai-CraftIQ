@@ -95,9 +95,20 @@ function calculateBudgetAndTax({
   const destStateClean = (destinationState || settings.seller_state || 'Tamil Nadu').trim();
   const is_intra_state = destStateClean.toLowerCase() === sellerState;
 
-  const freight_paise = is_intra_state
+  const base_freight_paise = is_intra_state
     ? settings.intra_state_freight_paise
     : settings.inter_state_freight_paise;
+
+  const sum_of_item_weights_grams = items.reduce(
+    (sum, item) => sum + (Number(item.weight_grams) || 0) * (item.qty_per_hamper || 1),
+    0
+  );
+  const total_weight_kg = Math.ceil((sum_of_item_weights_grams * quantity) / 1000);
+  const cartons = Math.ceil(quantity / 20);
+  // Preserve base freight parity when weight_grams is omitted (0 kg) or total shipment weight <= 250 kg
+  const freight_surcharge_paise =
+    total_weight_kg > 250 ? Math.max(0, cartons - 15) * 45000 : 0;
+  const freight_paise = base_freight_paise + freight_surcharge_paise;
 
   const allocated_one_time_paise = Math.round((setup_fee_paise + freight_paise) / quantity);
   const pre_tax_unit_paise =
@@ -205,7 +216,11 @@ function calculateBudgetAndTax({
     packaging_paise,
     branding_per_unit_paise,
     setup_fee_paise,
+    base_freight_paise,
+    freight_surcharge_paise,
     freight_paise,
+    total_weight_kg,
+    cartons,
     allocated_one_time_paise,
     pre_tax_unit_paise,
     max_gst_rate,
@@ -636,9 +651,25 @@ function evaluateMultiTierOrder({
   const sellerState = (settings.seller_state || 'Tamil Nadu').trim().toLowerCase();
   const destStateClean = (destinationState || settings.seller_state || 'Tamil Nadu').trim();
   const is_intra_state = destStateClean.toLowerCase() === sellerState;
-  const freight_paise = is_intra_state
+  const base_freight_paise = is_intra_state
     ? settings.intra_state_freight_paise
     : settings.inter_state_freight_paise;
+
+  const combinedWeightGrams = tiersInput.reduce(
+    (sum, t) =>
+      sum +
+      Number(t.quantity || 0) *
+        (t.items || []).reduce(
+          (w, it) => w + (Number(it.weight_grams) || 0) * (it.qty_per_hamper || 1),
+          0
+        ),
+    0
+  );
+  const total_weight_kg = Math.ceil(combinedWeightGrams / 1000);
+  const cartons = Math.ceil(total_quantity / 20);
+  const freight_surcharge_paise =
+    total_weight_kg > 250 ? Math.max(0, cartons - 15) * 45000 : 0;
+  const freight_paise = base_freight_paise + freight_surcharge_paise;
   const setup_fee_paise = brandingOption.setup_fee_paise;
 
   const tierResults = tiersInput.map((tier) => {
@@ -777,6 +808,76 @@ function evaluateMultiTierOrder({
   const passes_box_fit = tierResults.every((t) => t.passes_box_fit);
   const passes_branding = tierResults.every((t) => t.passes_branding);
 
+  let split_delivery = null;
+  if (deadlineNum != null && total_working_days > deadlineNum && total_quantity > 1) {
+    const computeMultiDaysForQty = (targetTotalQty) => {
+      const scaledGroups = {};
+      let allocated = 0;
+      tiersInput.forEach((t, idx) => {
+        const tierQty =
+          idx === tiersInput.length - 1
+            ? Math.max(1, targetTotalQty - allocated)
+            : Math.max(1, Math.floor((Number(t.quantity) * targetTotalQty) / total_quantity));
+        allocated += tierQty;
+        for (const item of t.items || []) {
+          const units = tierQty * (item.qty_per_hamper || 1);
+          const pid = String(item._id || item.name);
+          scaledGroups[pid] = scaledGroups[pid]
+            ? { item, units: scaledGroups[pid].units + units }
+            : { item, units };
+        }
+      });
+
+      const grpTotals = {};
+      for (const { item, units } of Object.values(scaledGroups)) {
+        const shortfall = Math.max(0, units - (item.stock || 0));
+        const prodDays = shortfall === 0 ? 0 : Math.ceil(shortfall / item.daily_capacity);
+        const grp = item.artisan_group || 'Unassigned';
+        grpTotals[grp] = (grpTotals[grp] || 0) + prodDays;
+      }
+      const prodDaysMax = Math.max(0, ...Object.values(grpTotals));
+      const brandDays =
+        brandingOption.method === 'none'
+          ? 0
+          : Math.ceil(targetTotalQty / brandingOption.daily_capacity);
+      return (
+        Math.max(prodDaysMax, settings.proof_days) +
+        brandDays +
+        settings.qc_packing_days +
+        settings.transit_days
+      );
+    };
+
+    let lo = 1;
+    let hi = total_quantity - 1;
+    let bestQty = 0;
+    let bestDays = total_working_days;
+    while (lo <= hi) {
+      const mid = Math.floor((lo + hi) / 2);
+      const midDays = computeMultiDaysForQty(mid);
+      if (midDays <= deadlineNum) {
+        bestQty = mid;
+        bestDays = midDays;
+        lo = mid + 1;
+      } else {
+        hi = mid - 1;
+      }
+    }
+
+    split_delivery = {
+      split_recommended: bestQty > 0,
+      total_requested_qty: total_quantity,
+      on_time_qty: bestQty,
+      on_time_days: bestQty > 0 ? bestDays : null,
+      remaining_qty: total_quantity - bestQty,
+      bottleneck_group,
+      guidance:
+        bestQty > 0
+          ? `Bottleneck "${bottleneck_group}" requires ${total_working_days} working days. Deliver ${bestQty} combined hampers across tiers within ${bestDays} working days (Batch 1), and schedule ${total_quantity - bestQty} hampers in Batch 2.`
+          : `Even 1 hamper exceeds the ${deadlineNum}-working-day deadline under "${bottleneck_group}". Extend deadline or swap slower items.`,
+    };
+  }
+
   return {
     is_multi_tier: true,
     total_quantity,
@@ -801,6 +902,7 @@ function evaluateMultiTierOrder({
       group_breakdown: groupTotals,
       working_days_note: 'All timelines in working days (excluding Sundays & public holidays)',
     },
+    split_delivery,
     impact: {
       total_artisan_hours,
       total_plastic_avoided_kg,

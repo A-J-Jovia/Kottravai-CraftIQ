@@ -270,6 +270,7 @@ export default function CatalogExplorer({
                       category={product.category}
                       mockupSurface={product.mockup_surface}
                       name={product.name}
+                      imageUrl={product.image_url}
                       size="md"
                     />
                     <div className="absolute left-2.5 top-2.5 flex flex-wrap gap-1.5">
@@ -449,6 +450,7 @@ export default function CatalogExplorer({
                     category={storyProduct.category}
                     mockupSurface={storyProduct.mockup_surface}
                     name={storyProduct.name}
+                    imageUrl={storyProduct.image_url}
                     size="lg"
                   />
                 </div>

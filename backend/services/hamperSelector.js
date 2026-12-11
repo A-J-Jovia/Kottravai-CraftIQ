@@ -307,6 +307,7 @@ function selectHamperOptions({
             price_paise: item.price_paise,
             unit_price_paise:
               chosen.pricing?.item_breakdown?.[idx]?.unit_price_paise ?? item.price_paise,
+            image_url: item.image_url || null,
             gst_rate: item.gst_rate,
             hsn: item.hsn,
             stock: item.stock,

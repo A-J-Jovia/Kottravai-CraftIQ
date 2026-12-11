@@ -107,6 +107,18 @@ const productSchema = new mongoose.Schema(
       enum: ['cylinder', 'flat_box', 'notebook'],
       default: 'flat_box',
     },
+    image_url: {
+      type: String,
+      default: null,
+    },
+    image_key: {
+      type: String,
+      default: null,
+    },
+    live_status_note: {
+      type: String,
+      default: '',
+    },
     is_simulated: {
       type: Boolean,
       default: true,

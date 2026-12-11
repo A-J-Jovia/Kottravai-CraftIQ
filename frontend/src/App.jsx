@@ -1,7 +1,8 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Database,
+  Factory,
   HardDrive,
   LayoutGrid,
   QrCode,
@@ -11,9 +12,11 @@ import {
 } from 'lucide-react';
 import BuyerFlow from './components/BuyerFlow';
 import CatalogExplorer from './components/CatalogExplorer';
-import AdminPanel from './components/AdminPanel';
-import ImpactPassport from './components/ImpactPassport';
 import { StepSlideTransition } from './components/MotionPrimitives';
+
+const AdminPanel = lazy(() => import('./components/AdminPanel'));
+const ImpactPassport = lazy(() => import('./components/ImpactPassport'));
+const ArtisanPortal = lazy(() => import('./components/ArtisanPortal'));
 
 const API_BASE = import.meta.env.VITE_API_URL || '';
 
@@ -31,6 +34,9 @@ function parseLocationRoute() {
   }
   if (path === '/catalog') {
     return { view: 'catalog', impactId: null };
+  }
+  if (path === '/artisans') {
+    return { view: 'artisans', impactId: null };
   }
   return { view: 'buyer', impactId: null };
 }
@@ -90,6 +96,8 @@ export default function App() {
       window.history.pushState({}, '', '/admin');
     } else if (view === 'catalog') {
       window.history.pushState({}, '', '/catalog');
+    } else if (view === 'artisans') {
+      window.history.pushState({}, '', '/artisans');
     } else {
       window.history.pushState({}, '', '/');
     }
@@ -139,6 +147,7 @@ export default function App() {
   const navItems = [
     { id: 'buyer', label: 'Buyer Studio', icon: Wand2 },
     { id: 'catalog', label: `Catalog (${products.length})`, icon: LayoutGrid },
+    { id: 'artisans', label: 'Artisan Hub', icon: Factory },
     { id: 'impact', label: 'Impact Passport', icon: QrCode },
     { id: 'admin', label: 'Admin Portal', icon: ShieldCheck },
   ];
@@ -318,22 +327,50 @@ export default function App() {
             />
           )}
 
+          {activeView === 'artisans' && (
+            <Suspense
+              fallback={
+                <div className="rounded-2xl border border-stone-200 bg-white p-10 text-center text-xs font-semibold text-bark-700">
+                  Loading Tamil Nadu Artisan Hub...
+                </div>
+              }
+            >
+              <ArtisanPortal onDataUpdated={loadDashboard} />
+            </Suspense>
+          )}
+
           {activeView === 'admin' && (
-            <AdminPanel
-              products={products}
-              settings={settings}
-              brandingOptions={brandingOptions}
-              onDataUpdated={loadDashboard}
-              onOpenImpactPassport={(token) => navigateTo('impact', token)}
-            />
+            <Suspense
+              fallback={
+                <div className="rounded-2xl border border-stone-200 bg-white p-10 text-center text-xs font-semibold text-bark-700">
+                  Loading Kottravai Admin Gatekeeper...
+                </div>
+              }
+            >
+              <AdminPanel
+                products={products}
+                settings={settings}
+                brandingOptions={brandingOptions}
+                onDataUpdated={loadDashboard}
+                onOpenImpactPassport={(token) => navigateTo('impact', token)}
+              />
+            </Suspense>
           )}
 
           {activeView === 'impact' && (
-            <ImpactPassport
-              shareToken={impactQuoteId}
-              onOpenToken={(token) => navigateTo('impact', token)}
-              onStartBrief={() => navigateTo('buyer')}
-            />
+            <Suspense
+              fallback={
+                <div className="rounded-2xl border border-stone-200 bg-white p-10 text-center text-xs font-semibold text-bark-700">
+                  Loading Artisan Impact Passport...
+                </div>
+              }
+            >
+              <ImpactPassport
+                shareToken={impactQuoteId}
+                onOpenToken={(token) => navigateTo('impact', token)}
+                onStartBrief={() => navigateTo('buyer')}
+              />
+            </Suspense>
           )}
         </StepSlideTransition>
       </main>

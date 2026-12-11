@@ -2,7 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const PDFDocument = require('pdfkit');
 const QRCode = require('qrcode');
-const { uploadBuffer, UPLOADS_DIR } = require('./storageService');
+const { uploadBuffer, getFreshUrl, UPLOADS_DIR } = require('./storageService');
 
 const FONT_REGULAR_PATH = path.join(__dirname, '..', 'assets', 'fonts', 'DejaVuSans.ttf');
 const FONT_BOLD_PATH = path.join(__dirname, '..', 'assets', 'fonts', 'DejaVuSans-Bold.ttf');
@@ -24,10 +24,11 @@ function formatDateIndia(dateInput) {
   });
 }
 
-async function loadLogoRasterBuffer(logoUrl) {
-  if (!logoUrl || typeof logoUrl !== 'string') return null;
-  const trimmed = logoUrl.trim();
-  if (!trimmed || trimmed.toLowerCase().endsWith('.svg')) return null;
+async function loadLogoRasterBuffer(logoUrl, logoKey = '') {
+  const effectiveUrl = logoKey ? await getFreshUrl(logoKey, logoUrl) : logoUrl;
+  if (!effectiveUrl || typeof effectiveUrl !== 'string') return null;
+  const trimmed = effectiveUrl.trim();
+  if (!trimmed || trimmed.toLowerCase().split('?')[0].endsWith('.svg')) return null;
 
   try {
     const uploadsMarker = '/uploads/';
@@ -71,7 +72,7 @@ async function generateQuotePdfBuffer(quote, settings) {
         light: '#FAF5EC',
       },
     }),
-    loadLogoRasterBuffer(quote.logo_url),
+    loadLogoRasterBuffer(quote.logo_url, quote.logo_key),
   ]);
 
   const hasCustomFonts = fs.existsSync(FONT_REGULAR_PATH) && fs.existsSync(FONT_BOLD_PATH);
@@ -506,6 +507,7 @@ async function generateAndUploadQuotePdf(quote, settings) {
   const uploaded = await uploadBuffer(pdfBuffer, key, 'application/pdf');
   return {
     pdf_url: uploaded.url,
+    pdf_key: uploaded.key,
     key: uploaded.key,
     storage: uploaded.storage,
     size_bytes: pdfBuffer.length,

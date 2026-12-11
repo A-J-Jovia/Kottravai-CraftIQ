@@ -312,7 +312,7 @@ export default function LogoMockupCanvas({
       }
       setUploadMsg(`Logo saved (${data.storage === 's3' ? 'AWS S3' : 'Local /uploads'})`);
       if (onLogoUploaded) {
-        onLogoUploaded(data.logo_url);
+        onLogoUploaded(data.logo_url, data.logo_key || data.key || '');
       }
     } catch (err) {
       setUploadError(err instanceof Error ? err.message : 'Upload failed');

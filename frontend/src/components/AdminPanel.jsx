@@ -6,6 +6,7 @@ import {
   ClipboardList,
   ExternalLink,
   FileDown,
+  ImagePlus,
   Lock,
   LogOut,
   Package,
@@ -54,7 +55,7 @@ export default function AdminPanel({
   const [adminToken, setAdminToken] = useState(
     () => sessionStorage.getItem('kottravai_admin_token') || ''
   );
-  const [passwordInput, setPasswordInput] = useState('kottravai2026');
+  const [passwordInput, setPasswordInput] = useState('');
   const [loginError, setLoginError] = useState('');
   const [loggingIn, setLoggingIn] = useState(false);
 
@@ -72,6 +73,7 @@ export default function AdminPanel({
 
   const [productDrafts, setProductDrafts] = useState({});
   const [savingProductId, setSavingProductId] = useState(null);
+  const [uploadingPhotoForId, setUploadingPhotoForId] = useState(null);
   const [catalogMsg, setCatalogMsg] = useState('');
   const [savingSettings, setSavingSettings] = useState(false);
   const [settingsDraft, setSettingsDraft] = useState(null);
@@ -100,12 +102,25 @@ export default function AdminPanel({
     premium_score: 80,
     branding_methods: ['engraving', 'sleeve_print'],
     mockup_surface: 'flat_box',
+    image_url: '',
+    image_key: '',
   });
 
   async function fetchQuotes() {
+    if (!adminToken) return;
     setLoadingQuotes(true);
     try {
-      const res = await fetch(`${API_BASE}/api/quotes`);
+      const res = await fetch(`${API_BASE}/api/quotes`, {
+        headers: {
+          Authorization: `Bearer ${adminToken}`,
+        },
+      });
+      if (res.status === 401) {
+        sessionStorage.removeItem('kottravai_admin_token');
+        setAdminToken('');
+        setLoginError('Session expired or invalid. Please sign in again.');
+        return;
+      }
       const data = await res.json();
       const list = data.quotes || [];
       setQuotes(list);
@@ -505,6 +520,7 @@ export default function AdminPanel({
           daily_capacity: Number(draft.daily_capacity),
           gst_rate: Number(draft.gst_rate),
           premium_score: Number(draft.premium_score),
+          is_simulated: false,
         }),
       });
       const data = await res.json();
@@ -515,6 +531,55 @@ export default function AdminPanel({
       setCatalogMsg(err instanceof Error ? err.message : 'Product update failed');
     } finally {
       setSavingProductId(null);
+    }
+  }
+
+  async function handleUploadProductPhoto(file, targetId) {
+    if (!file) return;
+    setUploadingPhotoForId(targetId);
+    setCatalogMsg('');
+    try {
+      const formData = new FormData();
+      formData.append('image', file, file.name);
+      const uploadRes = await fetch(`${API_BASE}/api/uploads/product-image`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${adminToken}` },
+        body: formData,
+      });
+      const uploadData = await uploadRes.json();
+      if (!uploadRes.ok) throw new Error(uploadData.error || 'Photo upload failed');
+
+      if (targetId === 'new') {
+        setNewProduct((prev) => ({
+          ...prev,
+          image_url: uploadData.image_url,
+          image_key: uploadData.image_key,
+        }));
+        setCatalogMsg(`Uploaded photo (${uploadData.storage === 's3' ? 'AWS S3' : 'Local'}) for new product.`);
+      } else {
+        const putRes = await fetch(`${API_BASE}/api/products/${targetId}`, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${adminToken}`,
+          },
+          body: JSON.stringify({
+            image_url: uploadData.image_url,
+            image_key: uploadData.image_key,
+            is_simulated: false,
+          }),
+        });
+        const putData = await putRes.json();
+        if (!putRes.ok) throw new Error(putData.error || 'Failed to attach product image');
+        setCatalogMsg(
+          `Saved photo (${uploadData.storage === 's3' ? 'AWS S3' : 'Local'}) on "${putData.product.name}" and marked verified.`
+        );
+        if (onDataUpdated) await onDataUpdated();
+      }
+    } catch (err) {
+      setCatalogMsg(err instanceof Error ? err.message : 'Photo upload failed');
+    } finally {
+      setUploadingPhotoForId(null);
     }
   }
 
@@ -590,11 +655,9 @@ export default function AdminPanel({
               type="password"
               value={passwordInput}
               onChange={(e) => setPasswordInput(e.target.value)}
+              placeholder="Enter admin password"
               className="mt-1 w-full rounded-xl border border-stone-200 bg-cream-50/40 px-3.5 py-2.5 font-mono text-sm text-bark-900 focus:border-forest-600 focus:outline-none"
             />
-            <p className="mt-1.5 text-[11px] text-bark-700">
-              Demo password: <code className="rounded bg-cream-100 px-1.5 py-0.5 font-mono">kottravai2026</code>
-            </p>
           </div>
 
           {loginError && <p className="mt-2 text-xs font-semibold text-terracotta-600">{loginError}</p>}
@@ -783,6 +846,24 @@ export default function AdminPanel({
                         <span className="rounded-full bg-terracotta-100 px-2.5 py-0.5 text-[10px] font-bold text-terracotta-800">
                           Multi-Tier ({selectedQuote.tiers.length})
                         </span>
+                      )}
+                      {selectedQuote.batch_label && (
+                        <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-bold text-amber-900">
+                          {selectedQuote.batch_label}
+                        </span>
+                      )}
+                      {(selectedQuote.child_quote_id || selectedQuote.parent_quote_id) && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const targetId = selectedQuote.child_quote_id || selectedQuote.parent_quote_id;
+                            const match = quotes.find((item) => item._id === targetId);
+                            if (match) selectQuote(match);
+                          }}
+                          className="rounded-full bg-forest-100 px-2.5 py-0.5 text-[10px] font-bold text-forest-900 hover:bg-forest-200"
+                        >
+                          {selectedQuote.child_quote_id ? 'Open Batch 2 Child →' : '← Back to Batch 1'}
+                        </button>
                       )}
                     </div>
                     <p className="mt-1 text-xs text-bark-700">
@@ -1349,9 +1430,23 @@ export default function AdminPanel({
                 onChange={(e) => setNewProduct({ ...newProduct, artisan_location: e.target.value })}
                 className="rounded-lg border border-stone-200 bg-cream-50/40 px-3 py-2 text-xs"
               />
+              <label className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-stone-200 bg-cream-50 px-3 py-2 text-xs font-bold text-bark-800 hover:bg-cream-200">
+                <ImagePlus className="h-3.5 w-3.5 text-terracotta-600" />
+                {uploadingPhotoForId === 'new'
+                  ? 'Uploading...'
+                  : newProduct.image_url
+                    ? 'Photo Attached ✓'
+                    : 'Upload Photo (PNG/JPG/WebP)'}
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  className="hidden"
+                  onChange={(e) => handleUploadProductPhoto(e.target.files?.[0], 'new')}
+                />
+              </label>
               <button
                 type="submit"
-                className="rounded-lg bg-forest-800 px-4 py-2 text-xs font-bold text-cream-50 hover:bg-forest-900"
+                className="rounded-lg bg-forest-800 px-4 py-2 text-xs font-bold text-cream-50 hover:bg-forest-900 sm:col-span-3"
               >
                 Create Catalog Product
               </button>
@@ -1377,9 +1472,31 @@ export default function AdminPanel({
                   return (
                     <tr key={p._id} className="hover:bg-cream-50/70">
                       <td className="px-4 py-2.5">
-                        <div className="font-bold text-bark-900">{p.name}</div>
-                        <div className="text-[11px] text-bark-700">
-                          {p.category} · {p.artisan_group}
+                        <div className="flex items-center gap-2.5">
+                          {p.image_url ? (
+                            <img
+                              src={p.image_url}
+                              alt={p.name}
+                              className="h-9 w-9 shrink-0 rounded-lg border border-stone-200 object-cover"
+                            />
+                          ) : (
+                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-dashed border-stone-300 bg-cream-50 text-[9px] font-bold text-bark-700">
+                              SVG
+                            </div>
+                          )}
+                          <div>
+                            <div className="flex items-center gap-1.5 font-bold text-bark-900">
+                              <span>{p.name}</span>
+                              {!p.is_simulated && (
+                                <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[9px] font-bold text-emerald-900">
+                                  Verified
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-[11px] text-bark-700">
+                              {p.category} · {p.artisan_group}
+                            </div>
+                          </div>
                         </div>
                       </td>
                       <td className="px-3 py-2.5">
@@ -1456,6 +1573,15 @@ export default function AdminPanel({
                       </td>
                       <td className="px-4 py-2.5 text-right">
                         <div className="inline-flex items-center gap-1.5">
+                          <label className="cursor-pointer rounded-lg border border-stone-200 bg-cream-50 px-2 py-1.5 text-[11px] font-bold text-bark-800 hover:bg-cream-200">
+                            {uploadingPhotoForId === p._id ? '...' : 'Photo'}
+                            <input
+                              type="file"
+                              accept="image/png,image/jpeg,image/webp"
+                              className="hidden"
+                              onChange={(e) => handleUploadProductPhoto(e.target.files?.[0], p._id)}
+                            />
+                          </label>
                           <button
                             type="button"
                             onClick={() => handleOpenSlabModal(p)}

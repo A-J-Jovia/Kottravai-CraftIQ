@@ -20,7 +20,7 @@ const {
   evaluateMultiTierOrder,
 } = require('../services/calculationEngine');
 const { generateAndUploadQuotePdf } = require('../services/pdfService');
-const { UPLOADS_DIR } = require('../services/storageService');
+const { getFreshUrl, UPLOADS_DIR } = require('../services/storageService');
 
 const router = express.Router();
 
@@ -168,27 +168,69 @@ async function enrichQuoteItems(quote) {
   const productIds = (quote.items || []).map((i) => i.product_id).filter(Boolean);
   if (productIds.length > 0) {
     const liveProds = await Product.find({ _id: { $in: productIds } })
-      .select('artisan_story category mockup_surface')
+      .select('artisan_story live_status_note category mockup_surface image_url image_key')
       .lean();
     const prodMap = new Map(liveProds.map((p) => [String(p._id), p]));
-    quote.items = quote.items.map((item) => {
-      const live = prodMap.get(String(item.product_id));
-      return {
-        ...item,
-        artisan_story: item.artisan_story || live?.artisan_story || '',
-        category: live?.category || item.category,
-      };
-    });
+    quote.items = await Promise.all(
+      quote.items.map(async (item) => {
+        const live = prodMap.get(String(item.product_id));
+        const liveImg = live?.image_key
+          ? await getFreshUrl(live.image_key, live.image_url || '')
+          : live?.image_url || null;
+        return {
+          ...item,
+          artisan_story: live?.artisan_story || item.artisan_story || '',
+          live_status_note: live?.live_status_note || '',
+          image_url: liveImg || item.image_url || null,
+          category: live?.category || item.category,
+        };
+      })
+    );
   }
   return quote;
 }
 
-function serveQuotePdfFile(quote, res) {
-  if (!quote.pdf_url) {
+function extractStorageKeyFromUrl(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== 'string') return '';
+  const noQuery = rawUrl.split('?')[0].trim();
+  const uploadsIdx = noQuery.indexOf('/uploads/');
+  if (uploadsIdx !== -1) {
+    return noQuery.slice(uploadsIdx + '/uploads/'.length).replace(/^\/+/, '');
+  }
+  const match = noQuery.match(/\/((?:logos|quotes)\/.+)$/);
+  return match ? match[1] : '';
+}
+
+async function refreshQuoteMediaUrls(quote) {
+  if (!quote) return quote;
+  const resolvedLogoKey = quote.logo_key || extractStorageKeyFromUrl(quote.logo_url);
+  if (resolvedLogoKey) {
+    quote.logo_key = resolvedLogoKey;
+    quote.logo_url = await getFreshUrl(resolvedLogoKey, quote.logo_url);
+  }
+  const resolvedPdfKey = quote.pdf_key || extractStorageKeyFromUrl(quote.pdf_url);
+  if (resolvedPdfKey) {
+    quote.pdf_key = resolvedPdfKey;
+    quote.pdf_url = await getFreshUrl(resolvedPdfKey, quote.pdf_url);
+  }
+  if (quote.child_quote_id) {
+    quote.linked_batch_quote = await Quote.findById(quote.child_quote_id)
+      .select('quote_number share_token quantity status batch_label delivery_estimate pricing_breakdown')
+      .lean();
+  } else if (quote.parent_quote_id) {
+    quote.linked_batch_quote = await Quote.findById(quote.parent_quote_id)
+      .select('quote_number share_token quantity status batch_label delivery_estimate pricing_breakdown')
+      .lean();
+  }
+  return quote;
+}
+
+async function serveQuotePdfFile(quote, res) {
+  if (!quote.pdf_url && !quote.pdf_key) {
     return res.status(404).json({ error: 'PDF not generated yet. Release the quote first.' });
   }
 
-  const expectedLocalKey = `quotes/${quote.quote_number}-v${quote.version || 1}.pdf`;
+  const expectedLocalKey = quote.pdf_key || `quotes/${quote.quote_number}-v${quote.version || 1}.pdf`;
   const localPath = path.join(UPLOADS_DIR, expectedLocalKey);
   if (fs.existsSync(localPath)) {
     res.setHeader('Content-Type', 'application/pdf');
@@ -199,7 +241,11 @@ function serveQuotePdfFile(quote, res) {
     return fs.createReadStream(localPath).pipe(res);
   }
 
-  return res.redirect(quote.pdf_url);
+  const freshPdfUrl = await getFreshUrl(expectedLocalKey, quote.pdf_url);
+  if (!freshPdfUrl) {
+    return res.status(404).json({ error: 'PDF file unavailable' });
+  }
+  return res.redirect(freshPdfUrl);
 }
 
 /**
@@ -315,6 +361,80 @@ async function recordClientActionOnQuote(quote, action, note = '') {
   ];
 
   await quote.save();
+
+  // Create linked Batch 2 Child Quote for approved split-delivery orders
+  let childQuote = null;
+  if (
+    action === 'Approved' &&
+    quote.split_delivery?.split_recommended === true &&
+    Number(quote.split_delivery?.remaining_qty) > 0 &&
+    !quote.child_quote_id
+  ) {
+    const remainingQty = Number(quote.split_delivery.remaining_qty);
+    const items = quote.items || [];
+    const totalArtisanHours = Number(
+      (
+        items.reduce(
+          (sum, i) => sum + (Number(i.artisan_hours) || 0) * (i.qty_per_hamper || 1),
+          0
+        ) * remainingQty
+      ).toFixed(1)
+    );
+    const totalPlasticKg = Number(
+      (
+        (items.reduce(
+          (sum, i) => sum + (Number(i.plastic_avoided_grams) || 0) * (i.qty_per_hamper || 1),
+          0
+        ) *
+          remainingQty) /
+        1000
+      ).toFixed(2)
+    );
+    const artisanGroups = [...new Set(items.map((i) => i.artisan_group).filter(Boolean))];
+
+    childQuote = await Quote.create({
+      quote_number: `${quote.quote_number}-B2`,
+      share_token: crypto.randomBytes(16).toString('hex'),
+      client_name: quote.client_name,
+      recipient_type: quote.recipient_type,
+      raw_brief: quote.raw_brief,
+      confirmed_requirements: quote.confirmed_requirements,
+      selected_option_type: quote.selected_option_type,
+      items: quote.items,
+      quantity: remainingQty,
+      tiers: [],
+      logo_url: quote.logo_url,
+      logo_key: quote.logo_key || extractStorageKeyFromUrl(quote.logo_url),
+      parent_quote_id: quote._id,
+      batch_label: 'Batch 2 (Scheduled)',
+      split_delivery: null,
+      pricing_breakdown: quote.split_delivery.batch2_pricing || quote.pricing_breakdown,
+      tax_optimization:
+        quote.split_delivery.batch2_pricing?.tax_optimization || quote.tax_optimization,
+      delivery_estimate: {
+        total_working_days:
+          quote.split_delivery.remaining_days || quote.split_delivery.batch2_days || 0,
+        working_days_note: 'Batch 2 scheduled production',
+      },
+      impact_summary: {
+        total_artisan_hours: totalArtisanHours,
+        total_plastic_avoided_kg: totalPlasticKg,
+        artisan_groups: artisanGroups,
+        is_estimate: true,
+        estimate_note: 'Batch 2 estimated artisan hours and plastic avoided.',
+      },
+      status: 'Approved',
+      releasedAt: quote.releasedAt || new Date(),
+      stock_reserved: false,
+      reserved_items: [],
+      version: 1,
+    });
+
+    quote.batch_label = 'Batch 1 (On-Time)';
+    quote.child_quote_id = childQuote._id;
+    await quote.save();
+  }
+
   return quote;
 }
 
@@ -344,9 +464,12 @@ router.post('/', async (req, res) => {
       destination_state = 'Tamil Nadu',
       deadline_days = null,
       logo_url = '',
+      logo_key = '',
       split_delivery = null,
       tiers = [],
     } = req.body || {};
+
+    const resolvedLogoKey = String(logo_key || '').trim() || extractStorageKeyFromUrl(logo_url);
 
     const hasMultiTier = Array.isArray(tiers) && tiers.length > 0;
     const normBranding = branding_method || 'none';
@@ -412,6 +535,7 @@ router.post('/', async (req, res) => {
         quantity: multiEval.total_quantity,
         tiers: multiEval.tiers,
         logo_url: String(logo_url || ''),
+        logo_key: resolvedLogoKey,
         split_delivery: null,
         pricing_breakdown: {
           ...primaryTier.pricing,
@@ -534,6 +658,8 @@ router.post('/', async (req, res) => {
       quantity: qtyNum,
       tiers: [],
       logo_url: String(logo_url || ''),
+      logo_key: resolvedLogoKey,
+      batch_label: split?.split_recommended ? 'Batch 1 (On-Time)' : '',
       split_delivery: split,
       pricing_breakdown: pricing,
       tax_optimization: pricing.tax_optimization,
@@ -562,6 +688,7 @@ router.get('/shared/:token', async (req, res) => {
       return res.status(404).json({ error: 'Shared quote link not found' });
     }
     await enrichQuoteItems(quote);
+    await refreshQuoteMediaUrls(quote);
     return res.json({ quote });
   } catch (err) {
     console.error('GET /api/quotes/shared/:token error:', err);
@@ -579,7 +706,7 @@ router.get('/shared/:token/pdf', async (req, res) => {
     if (!quote) {
       return res.status(404).json({ error: 'Shared quote link not found' });
     }
-    return serveQuotePdfFile(quote, res);
+    return await serveQuotePdfFile(quote, res);
   } catch (err) {
     console.error('GET /api/quotes/shared/:token/pdf error:', err);
     return res.status(500).json({ error: 'Failed to serve quote PDF' });
@@ -627,6 +754,7 @@ router.get('/:id', adminAuth, async (req, res) => {
       return res.status(404).json({ error: 'Quote not found' });
     }
     await enrichQuoteItems(quote);
+    await refreshQuoteMediaUrls(quote);
     return res.json({ quote });
   } catch (err) {
     console.error('GET /api/quotes/:id error:', err);
@@ -939,8 +1067,17 @@ router.post('/:id/release', adminAuth, async (req, res) => {
       quote.status = 'Released';
       quote.releasedAt = new Date();
 
+      if (quote.logo_key || quote.logo_url) {
+        const key = quote.logo_key || extractStorageKeyFromUrl(quote.logo_url);
+        if (key) {
+          quote.logo_key = key;
+          quote.logo_url = await getFreshUrl(key, quote.logo_url);
+        }
+      }
+
       const pdfMeta = await generateAndUploadQuotePdf(quote.toObject(), settings);
       quote.pdf_url = pdfMeta.pdf_url;
+      quote.pdf_key = pdfMeta.pdf_key || pdfMeta.key || '';
       await quote.save();
       return res.json({ quote, pdf: pdfMeta });
     }
@@ -1040,8 +1177,17 @@ router.post('/:id/release', adminAuth, async (req, res) => {
     quote.status = 'Released';
     quote.releasedAt = new Date();
 
+    if (quote.logo_key || quote.logo_url) {
+      const key = quote.logo_key || extractStorageKeyFromUrl(quote.logo_url);
+      if (key) {
+        quote.logo_key = key;
+        quote.logo_url = await getFreshUrl(key, quote.logo_url);
+      }
+    }
+
     const pdfMeta = await generateAndUploadQuotePdf(quote.toObject(), settings);
     quote.pdf_url = pdfMeta.pdf_url;
+    quote.pdf_key = pdfMeta.pdf_key || pdfMeta.key || '';
 
     await quote.save();
     return res.json({ quote, pdf: pdfMeta });
@@ -1057,7 +1203,7 @@ router.get('/:id/pdf', adminAuth, async (req, res) => {
     if (!quote) {
       return res.status(404).json({ error: 'Quote not found' });
     }
-    return serveQuotePdfFile(quote, res);
+    return await serveQuotePdfFile(quote, res);
   } catch (err) {
     console.error('GET /api/quotes/:id/pdf error:', err);
     return res.status(500).json({ error: 'Failed to serve quote PDF' });

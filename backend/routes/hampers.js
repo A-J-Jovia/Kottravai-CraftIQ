@@ -8,16 +8,24 @@ const PriceSlab = require('../models/PriceSlab');
 const { evaluateHamperConfiguration, evaluateMultiTierOrder } = require('../services/calculationEngine');
 const { selectHamperOptions } = require('../services/hamperSelector');
 const { parseSwapInstructionWithAI } = require('../services/briefParser');
+const { getFreshUrl } = require('../services/storageService');
 
 const router = express.Router();
 
 async function loadEngineContext() {
-  const [products, settingsDoc, brandingOptions, priceSlabs] = await Promise.all([
+  const [rawProducts, settingsDoc, brandingOptions, priceSlabs] = await Promise.all([
     Product.find().sort({ createdAt: 1, _id: 1 }).lean(),
     Settings.findOne({ key: 'singleton' }).lean(),
     BrandingOption.find().lean(),
     PriceSlab.find().lean(),
   ]);
+
+  const products = await Promise.all(
+    rawProducts.map(async (p) => ({
+      ...p,
+      image_url: p.image_key ? await getFreshUrl(p.image_key, p.image_url || '') : p.image_url || null,
+    }))
+  );
 
   if (!settingsDoc) {
     throw new Error('Settings document not found. Run npm run seed first.');

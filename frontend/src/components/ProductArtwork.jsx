@@ -1,4 +1,4 @@
-import React, { useId } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 
 const SURFACE_THEMES = {
   Drinkware: 'from-amber-50 via-orange-50/70 to-stone-100',
@@ -12,10 +12,17 @@ export default function ProductArtwork({
   category = 'Desk',
   mockupSurface = 'flat_box',
   name = '',
+  imageUrl = null,
   size = 'md',
   className = '',
 }) {
   const uid = useId().replace(/:/g, '');
+  const [imgFailed, setImgFailed] = useState(false);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [imageUrl]);
+
   const bgClass = SURFACE_THEMES[category] || SURFACE_THEMES.Desk;
   const lowerName = String(name || '').toLowerCase();
 
@@ -36,6 +43,21 @@ export default function ProductArtwork({
   }
 
   const heightClass = size === 'sm' ? 'h-16 w-16 rounded-xl' : size === 'lg' ? 'h-44 w-full rounded-2xl' : 'h-36 w-full rounded-xl';
+
+  if (imageUrl && !imgFailed) {
+    return (
+      <div
+        className={`group relative overflow-hidden bg-gradient-to-br ${bgClass} border border-stone-200/70 ${heightClass} ${className}`}
+      >
+        <img
+          src={imageUrl}
+          alt={name || category}
+          onError={() => setImgFailed(true)}
+          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+        />
+      </div>
+    );
+  }
 
   return (
     <div

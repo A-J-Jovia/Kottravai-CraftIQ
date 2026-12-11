@@ -99,8 +99,42 @@ async function uploadBuffer(buffer, key, contentType = 'application/octet-stream
   };
 }
 
+/**
+ * Generate a fresh signed S3 URL (on demand) for an existing storage key,
+ * or return the local /uploads URL when running in local disk mode.
+ * @param {string} key
+ * @param {string} fallbackUrl
+ * @returns {Promise<string>}
+ */
+async function getFreshUrl(key, fallbackUrl = '') {
+  const cleanKey = sanitizeKey(key || '');
+  if (!cleanKey) {
+    return fallbackUrl || '';
+  }
+
+  if (isS3Configured()) {
+    const client = createS3Client();
+    const bucket = process.env.AWS_S3_BUCKET;
+    return getSignedUrl(
+      client,
+      new GetObjectCommand({ Bucket: bucket, Key: cleanKey }),
+      { expiresIn: 3600 * 24 }
+    );
+  }
+
+  const targetPath = path.resolve(UPLOADS_DIR, cleanKey);
+  if (targetPath.startsWith(path.resolve(UPLOADS_DIR)) && fs.existsSync(targetPath)) {
+    const port = process.env.PORT || 5000;
+    const baseUrl = process.env.PUBLIC_BASE_URL || `http://localhost:${port}`;
+    return `${baseUrl.replace(/\/$/, '')}/uploads/${cleanKey}`;
+  }
+
+  return fallbackUrl || '';
+}
+
 module.exports = {
   uploadBuffer,
+  getFreshUrl,
   isS3Configured,
   getStorageMode,
   UPLOADS_DIR,

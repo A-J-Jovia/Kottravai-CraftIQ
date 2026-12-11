@@ -24,9 +24,9 @@ B2B corporate gifting in India is not a simple shopping cart—it is a multi-con
     1. **Lowest Cost** (*Best Budget Fit*)
     2. **Max Artisan & ESG Impact** (*Highest Social & Environmental Impact*)
     3. **Premium Executive** (*Leadership Choice*)
-* **Smart Artisan Bottleneck & Split-Delivery Solver**
-  * Aggregates working days across shared Tamil Nadu artisan clusters (`ceil(max(0, qty - stock) / daily_capacity)` + proof + branding + QC/packing + transit).
-  * When an order misses the requested deadline (e.g., 500 hampers requiring 23 working days for an 18-day deadline), the engine computes the **exact maximum on-time batch** (e.g., 375 units in 18 working days + 125 units in Batch 2) with recalculated per-shipment freight.
+* **Smart Artisan Bottleneck & Linked Batch 2 Split Orders**
+  * Aggregates working days across shared Tamil Nadu artisan clusters (`ceil(max(0, qty - stock) / daily_capacity)` + proof + branding + QC/packing + transit) with weight & carton-aware freight scaling.
+  * When an order misses the requested deadline (e.g., 500 hampers requiring 23 working days for an 18-day deadline), the engine computes the **exact maximum on-time batch** (e.g., 375 units in 18 working days + 125 units in Batch 2) and automatically generates a **Linked Batch 2 Child Order** (`-B2`) upon client approval.
 * **Indian B2B Tax-Smart & Compliance Advisor**
   * Compares **Bundled GST** (taxed at the highest item rate in the hamper) vs. **Itemised HSN Billing**, alerting buyers to Mixed-GST savings.
   * Automatically splits **CGST + SGST** (intra-state Tamil Nadu) vs. **IGST** (inter-state) and flags Indian tax thresholds (**₹5,000 Employee Perquisite** and **₹20,000 Client Section 194R TDS**).
@@ -35,8 +35,9 @@ B2B corporate gifting in India is not a simple shopping cart—it is a multi-con
   * Interactive HTML5 `<canvas>` previewer lets buyers upload a company logo and inspect **Laser Engraved Etch** vs. **Full-Color Sleeve Print** finishes across brass flasks, kraft boxes, and cork journals.
 * **Human-in-the-Loop Admin Gatekeeper & Unicode `₹` PDF Generator**
   * Buyers save a **Draft Quote**; Kottravai admins log in, inspect/adjust pricing or stock, and click **Re-Check & Release**—which re-validates all constraints before generating a formal **Proforma PDF** with native Unicode `₹` glyphs and an embedded **QR Code**.
-* **Public Artisan Impact Passport & Bulk Order Milestone Tracker**
-  * Scanning the quote's QR code opens a shareable **Artisan Impact Certificate** highlighting the Tamil Nadu artisan collectives supported, estimated plastic avoided (`kg`), artisan work-hours funded, one-click client approval, and live order milestone tracking (`Approved -> PO Received -> Logo Proof Approved -> In Production -> Dispatched`).
+* **Artisan Hub (Real-Time Cluster Telemetry) & Impact Passport**
+  * Dedicated **Artisan Hub** lets Tamil Nadu cluster leaders log daily crafted inventory, adjust workshop output capacity live (immediately updating delivery timelines), and publish live workshop notes synced straight to buyer **QR Impact Passports**.
+  * Scanning the quote's QR code opens a shareable **Artisan Impact Certificate** highlighting the Tamil Nadu artisan collectives supported, estimated plastic avoided (`kg`), artisan work-hours funded, atomic client approval, and live order milestone tracking (`Approved -> PO Received -> Logo Proof Approved -> In Production -> Dispatched`).
 
 ---
 
@@ -48,7 +49,7 @@ B2B corporate gifting in India is not a simple shopping cart—it is a multi-con
 | **Backend** | Node.js, Express.js, Mongoose, PDFKit (with DejaVu Unicode TTF), `qrcode` |
 | **Database** | MongoDB (all monetary fields stored as integer **paise** to eliminate rounding drift) |
 | **AI Layer** | Google Gemini 2.5 Flash (`responseMimeType: "application/json"`) + Regex Fallback |
-| **Cloud Storage** | AWS S3 (`@aws-sdk/client-s3` with pre-signed URLs) + automatic local `/uploads` fallback |
+| **Cloud Storage** | AWS S3 (`@aws-sdk/client-s3` with **on-demand pre-signed URL signing** via stored object keys) + automatic local `/uploads` fallback |
 
 ---
 

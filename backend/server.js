@@ -18,6 +18,7 @@ const quotesRouter = require('./routes/quotes');
 const productsRouter = require('./routes/products');
 const settingsRouter = require('./routes/settings');
 const brandingRouter = require('./routes/branding');
+const artisansRouter = require('./routes/artisans');
 const adminRouter = require('./routes/admin');
 const { getStorageMode, UPLOADS_DIR } = require('./services/storageService');
 
@@ -71,14 +72,23 @@ const briefParseLimiter = rateLimit({
   message: { error: 'Too many brief parse requests, please slow down.' },
 });
 
-app.use('/api/hampers', hampersRouter);
+const apiWriteLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many requests, please wait a moment and try again.' },
+});
+
+app.use('/api/hampers', apiWriteLimiter, hampersRouter);
 app.use('/api/briefs/parse', briefParseLimiter);
 app.use('/api/briefs', briefsRouter);
-app.use('/api/uploads', uploadsRouter);
+app.use('/api/uploads', apiWriteLimiter, uploadsRouter);
 app.use('/api/quotes', quotesRouter);
 app.use('/api/products', productsRouter);
 app.use('/api/settings', settingsRouter);
 app.use('/api/branding', brandingRouter);
+app.use('/api/artisans', artisansRouter);
 app.use('/api/admin/login', adminLoginLimiter);
 app.use('/api/admin', adminRouter);
 

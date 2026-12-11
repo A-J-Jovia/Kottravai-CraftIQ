@@ -136,11 +136,15 @@ export default function ImpactPassport({ shareToken = null, onOpenToken, onStart
           artisan_group: item.artisan_group,
           artisan_location: item.artisan_location,
           artisan_story: item.artisan_story,
+          live_status_note: item.live_status_note || '',
           items: [],
           hours_per_hamper: 0,
         });
       }
       const entry = grouped.get(key);
+      if (!entry.live_status_note && item.live_status_note) {
+        entry.live_status_note = item.live_status_note;
+      }
       entry.items.push(item.name);
       entry.hours_per_hamper += (item.artisan_hours || 0) * (item.qty_per_hamper || 1);
     }
@@ -259,6 +263,20 @@ export default function ImpactPassport({ shareToken = null, onOpenToken, onStart
               <span className="rounded-full bg-terracotta-500 px-3 py-0.5 text-[11px] font-bold text-white">
                 {activeQuote.status}
               </span>
+              {activeQuote.batch_label && (
+                <span className="rounded-full bg-amber-400/20 px-2.5 py-0.5 text-[11px] font-bold text-amber-100 ring-1 ring-amber-300/30">
+                  {activeQuote.batch_label}
+                </span>
+              )}
+              {activeQuote.linked_batch_quote?.share_token && onOpenToken && (
+                <button
+                  type="button"
+                  onClick={() => onOpenToken(activeQuote.linked_batch_quote.share_token)}
+                  className="rounded-full bg-white/15 px-3 py-0.5 text-[11px] font-bold text-cream-50 underline-offset-2 hover:bg-white/25 hover:underline"
+                >
+                  View {activeQuote.linked_batch_quote.batch_label || 'Linked Batch'} ({activeQuote.linked_batch_quote.quote_number}) →
+                </button>
+              )}
             </div>
             <h2 className="mt-2.5 text-2xl font-extrabold sm:text-3xl">
               {activeQuote.client_name} ·{' '}
@@ -372,6 +390,13 @@ export default function ImpactPassport({ shareToken = null, onOpenToken, onStart
                 {group.artisan_story ||
                   'Handcrafted in small batches by skilled Tamil Nadu craftspeople using sustainable, plastic-free materials.'}
               </p>
+
+              {group.live_status_note && (
+                <div className="mt-2.5 rounded-xl border border-emerald-600/25 bg-emerald-50 px-3 py-2 text-[11px] font-semibold text-emerald-950">
+                  <span className="font-bold text-emerald-800">Workshop Live Note:</span>{' '}
+                  {group.live_status_note}
+                </div>
+              )}
 
               <div className="mt-3 flex flex-wrap gap-1.5">
                 {group.items.map((name) => (
