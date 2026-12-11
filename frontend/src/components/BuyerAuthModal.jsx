@@ -16,6 +16,21 @@ const INDIAN_STATES = [
   'Haryana',
 ];
 
+async function readApiResponse(res) {
+  const raw = await res.text();
+  try {
+    return JSON.parse(raw);
+  } catch {
+    if (res.status === 404 && raw.includes('Cannot ')) {
+      return {
+        error:
+          'Account API is not live on the backend yet. Please trigger "Deploy latest commit" on Render and retry in 1 minute.',
+      };
+    }
+    return { error: `Server returned status ${res.status}. Please try again shortly.` };
+  }
+}
+
 export default function BuyerAuthModal({ open, onClose, onAuthSuccess }) {
   const [mode, setMode] = useState('login');
   const [name, setName] = useState('');
@@ -50,7 +65,7 @@ export default function BuyerAuthModal({ open, onClose, onAuthSuccess }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       });
-      const data = await res.json();
+      const data = await readApiResponse(res);
       if (!res.ok) throw new Error(data.error || 'Authentication failed');
 
       sessionStorage.setItem('kottravai_buyer_token', data.token);
@@ -79,14 +94,14 @@ export default function BuyerAuthModal({ open, onClose, onAuthSuccess }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: demoCreds.email, password: demoCreds.password }),
       });
-      let data = await res.json();
+      let data = await readApiResponse(res);
       if (res.status === 401) {
         res = await fetch(apiUrl('/api/auth/register'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(demoCreds),
         });
-        data = await res.json();
+        data = await readApiResponse(res);
       }
       if (!res.ok) throw new Error(data.error || 'Demo sign in failed');
       sessionStorage.setItem('kottravai_buyer_token', data.token);

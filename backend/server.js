@@ -121,6 +121,12 @@ app.get('/api/health', (req, res) => {
   });
 });
 
+app.use('/api', (req, res) => {
+  res.status(404).json({
+    error: `API route not found: ${req.method} ${req.originalUrl}`,
+  });
+});
+
 async function startServer() {
   try {
     await mongoose.connect(MONGO_URI);
