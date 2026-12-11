@@ -31,8 +31,7 @@ import {
   StaggerGrid,
   StepSlideTransition,
 } from './MotionPrimitives';
-
-const API_BASE = import.meta.env.VITE_API_URL || '';
+import { apiUrl } from '../utils/api';
 
 const PRESET_BRIEFS = [
   {
@@ -199,7 +198,7 @@ export default function BuyerFlow({
     setParsing(true);
     setParseError('');
     try {
-      const res = await fetch(`${API_BASE}/api/briefs/parse`, {
+      const res = await fetch(apiUrl('/api/briefs/parse'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ brief: rawBrief }),
@@ -269,7 +268,7 @@ export default function BuyerFlow({
     setRecommending(true);
     setRecommendError('');
     try {
-      const res = await fetch(`${API_BASE}/api/hampers/recommend`, {
+      const res = await fetch(apiUrl('/api/hampers/recommend'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -328,7 +327,7 @@ export default function BuyerFlow({
     setCheckingBuilder(true);
     setNlError('');
     try {
-      const res = await fetch(`${API_BASE}/api/hampers/check`, {
+      const res = await fetch(apiUrl('/api/hampers/check'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -372,7 +371,7 @@ export default function BuyerFlow({
 
     setCheckingMultiTier(true);
     try {
-      const res = await fetch(`${API_BASE}/api/hampers/check-multi`, {
+      const res = await fetch(apiUrl('/api/hampers/check-multi'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -479,7 +478,7 @@ export default function BuyerFlow({
     setNlFeedback('');
     setSavedQuote(null);
     try {
-      const res = await fetch(`${API_BASE}/api/hampers/nl-edit`, {
+      const res = await fetch(apiUrl('/api/hampers/nl-edit'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -518,7 +517,7 @@ export default function BuyerFlow({
     setSavingQuote(true);
     setSaveError('');
     try {
-      const res = await fetch(`${API_BASE}/api/quotes`, {
+      const res = await fetch(apiUrl('/api/quotes'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

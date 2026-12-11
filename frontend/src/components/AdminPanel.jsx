@@ -22,8 +22,7 @@ import {
 } from 'lucide-react';
 import { formatINR, formatRupeesExact } from './CatalogExplorer';
 import { AnimatedNumber } from './MotionPrimitives';
-
-const API_BASE = import.meta.env.VITE_API_URL || '';
+import { apiUrl } from '../utils/api';
 
 const ORDER_MILESTONES = [
   'Approved',
@@ -110,7 +109,7 @@ export default function AdminPanel({
     if (!adminToken) return;
     setLoadingQuotes(true);
     try {
-      const res = await fetch(`${API_BASE}/api/quotes`, {
+      const res = await fetch(apiUrl('/api/quotes'), {
         headers: {
           Authorization: `Bearer ${adminToken}`,
         },
@@ -212,7 +211,7 @@ export default function AdminPanel({
     setLoggingIn(true);
     setLoginError('');
     try {
-      const res = await fetch(`${API_BASE}/api/admin/login`, {
+      const res = await fetch(apiUrl('/api/admin/login'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ password: passwordInput }),
@@ -248,7 +247,7 @@ export default function AdminPanel({
         ),
       }));
 
-      const res = await fetch(`${API_BASE}/api/quotes/${selectedQuote._id}`, {
+      const res = await fetch(apiUrl(`/api/quotes/${selectedQuote._id}`), {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -277,7 +276,7 @@ export default function AdminPanel({
     setQuoteNotice('');
     setReleaseBlockedReasons([]);
     try {
-      const res = await fetch(`${API_BASE}/api/quotes/${selectedQuote._id}`, {
+      const res = await fetch(apiUrl(`/api/quotes/${selectedQuote._id}`), {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -303,7 +302,7 @@ export default function AdminPanel({
     setQuoteNotice('');
     setReleaseBlockedReasons([]);
     try {
-      const res = await fetch(`${API_BASE}/api/quotes/${selectedQuote._id}/release`, {
+      const res = await fetch(apiUrl(`/api/quotes/${selectedQuote._id}/release`), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -334,7 +333,7 @@ export default function AdminPanel({
     if (!selectedQuote) return;
     setQuoteActionLoading(true);
     try {
-      const res = await fetch(`${API_BASE}/api/quotes/${selectedQuote._id}/status`, {
+      const res = await fetch(apiUrl(`/api/quotes/${selectedQuote._id}/status`), {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
@@ -364,7 +363,7 @@ export default function AdminPanel({
     setSavingSettings(true);
     setCatalogMsg('');
     try {
-      const res = await fetch(`${API_BASE}/api/settings`, {
+      const res = await fetch(apiUrl('/api/settings'), {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -398,7 +397,7 @@ export default function AdminPanel({
     setSavingBrandingId(brandingId);
     setCatalogMsg('');
     try {
-      const res = await fetch(`${API_BASE}/api/branding/${brandingId}`, {
+      const res = await fetch(apiUrl(`/api/branding/${brandingId}`), {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -426,7 +425,7 @@ export default function AdminPanel({
     setLoadingSlabs(true);
     setSlabDrafts([]);
     try {
-      const res = await fetch(`${API_BASE}/api/products/${product._id}/slabs`, {
+      const res = await fetch(apiUrl(`/api/products/${product._id}/slabs`), {
         headers: { Authorization: `Bearer ${adminToken}` },
       });
       const data = await res.json();
@@ -459,7 +458,7 @@ export default function AdminPanel({
         max_qty: Math.round(Number(s.max_qty)),
         unit_price_rupees: Math.round(Number(s.unit_price_rupees) * 100),
       }));
-      const res = await fetch(`${API_BASE}/api/products/${slabModalProduct._id}/slabs`, {
+      const res = await fetch(apiUrl(`/api/products/${slabModalProduct._id}/slabs`), {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -483,7 +482,7 @@ export default function AdminPanel({
     setSavingSettings(true);
     setCatalogMsg('');
     try {
-      const res = await fetch(`${API_BASE}/api/settings`, {
+      const res = await fetch(apiUrl('/api/settings'), {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -508,7 +507,7 @@ export default function AdminPanel({
     setSavingProductId(productId);
     setCatalogMsg('');
     try {
-      const res = await fetch(`${API_BASE}/api/products/${productId}`, {
+      const res = await fetch(apiUrl(`/api/products/${productId}`), {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -541,7 +540,7 @@ export default function AdminPanel({
     try {
       const formData = new FormData();
       formData.append('image', file, file.name);
-      const uploadRes = await fetch(`${API_BASE}/api/uploads/product-image`, {
+      const uploadRes = await fetch(apiUrl('/api/uploads/product-image'), {
         method: 'POST',
         headers: { Authorization: `Bearer ${adminToken}` },
         body: formData,
@@ -557,7 +556,7 @@ export default function AdminPanel({
         }));
         setCatalogMsg(`Uploaded photo (${uploadData.storage === 's3' ? 'AWS S3' : 'Local'}) for new product.`);
       } else {
-        const putRes = await fetch(`${API_BASE}/api/products/${targetId}`, {
+        const putRes = await fetch(apiUrl(`/api/products/${targetId}`), {
           method: 'PUT',
           headers: {
             'Content-Type': 'application/json',
@@ -587,7 +586,7 @@ export default function AdminPanel({
     e.preventDefault();
     setCatalogMsg('');
     try {
-      const res = await fetch(`${API_BASE}/api/products`, {
+      const res = await fetch(apiUrl('/api/products'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -881,9 +880,9 @@ export default function AdminPanel({
                   </div>
 
                   <div className="flex flex-wrap gap-2">
-                    {selectedQuote.pdf_url && (
+                    {selectedQuote.pdf_url && selectedQuote.share_token && (
                       <a
-                        href={`${API_BASE}/api/quotes/${selectedQuote._id}/pdf`}
+                        href={apiUrl(`/api/quotes/shared/${selectedQuote.share_token}/pdf`)}
                         target="_blank"
                         rel="noreferrer"
                         className="inline-flex items-center gap-1.5 rounded-xl bg-terracotta-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-terracotta-700"
@@ -892,14 +891,18 @@ export default function AdminPanel({
                         Download PDF
                       </a>
                     )}
-                    <button
-                      type="button"
-                      onClick={() => onOpenImpactPassport && onOpenImpactPassport(selectedQuote._id)}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-forest-600/30 bg-forest-50 px-3.5 py-2 text-xs font-bold text-forest-800 hover:bg-forest-100"
-                    >
-                      <ExternalLink className="h-3.5 w-3.5" />
-                      Client Approval &amp; QR Passport
-                    </button>
+                    {selectedQuote.share_token && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onOpenImpactPassport && onOpenImpactPassport(selectedQuote.share_token)
+                        }
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-forest-600/30 bg-forest-50 px-3.5 py-2 text-xs font-bold text-forest-800 hover:bg-forest-100"
+                      >
+                        <ExternalLink className="h-3.5 w-3.5" />
+                        Client Approval &amp; QR Passport
+                      </button>
+                    )}
                   </div>
                 </div>
 
@@ -1475,7 +1478,11 @@ export default function AdminPanel({
                         <div className="flex items-center gap-2.5">
                           {p.image_url ? (
                             <img
-                              src={p.image_url}
+                              src={
+                                p.image_url.startsWith('/uploads/')
+                                  ? apiUrl(p.image_url)
+                                  : p.image_url
+                              }
                               alt={p.name}
                               className="h-9 w-9 shrink-0 rounded-lg border border-stone-200 object-cover"
                             />

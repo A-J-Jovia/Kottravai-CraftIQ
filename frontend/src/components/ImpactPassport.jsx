@@ -17,8 +17,7 @@ import {
 } from 'lucide-react';
 import { formatINR } from './CatalogExplorer';
 import { AnimatedNumber, StaggerCard, StaggerGrid } from './MotionPrimitives';
-
-const API_BASE = import.meta.env.VITE_API_URL || '';
+import { apiUrl } from '../utils/api';
 
 const SAMPLE_CERTIFICATE_QUOTE = {
   _id: 'sample-certificate',
@@ -108,7 +107,7 @@ export default function ImpactPassport({ shareToken = null, onOpenToken, onStart
     setLoading(true);
     setError('');
     try {
-      const detailRes = await fetch(`${API_BASE}/api/quotes/shared/${shareToken}`);
+      const detailRes = await fetch(apiUrl(`/api/quotes/shared/${shareToken}`));
       const detailData = await detailRes.json();
       if (!detailRes.ok) throw new Error(detailData.error || 'Shared quote link not found');
       setQuote(detailData.quote);
@@ -156,7 +155,7 @@ export default function ImpactPassport({ shareToken = null, onOpenToken, onStart
     setSubmittingAction(true);
     setActionMessage('');
     try {
-      const res = await fetch(`${API_BASE}/api/quotes/shared/${shareToken}/client-action`, {
+      const res = await fetch(apiUrl(`/api/quotes/shared/${shareToken}/client-action`), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -302,7 +301,7 @@ export default function ImpactPassport({ shareToken = null, onOpenToken, onStart
 
             {!isSampleMode && activeQuote.pdf_url && shareToken && (
               <a
-                href={`${API_BASE}/api/quotes/shared/${shareToken}/pdf`}
+                href={apiUrl(`/api/quotes/shared/${shareToken}/pdf`)}
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-terracotta-500 px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-terracotta-600"

@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useState } from 'react';
+import { apiUrl } from '../utils/api';
 
 const SURFACE_THEMES = {
   Drinkware: 'from-amber-50 via-orange-50/70 to-stone-100',
@@ -44,13 +45,16 @@ export default function ProductArtwork({
 
   const heightClass = size === 'sm' ? 'h-16 w-16 rounded-xl' : size === 'lg' ? 'h-44 w-full rounded-2xl' : 'h-36 w-full rounded-xl';
 
-  if (imageUrl && !imgFailed) {
+  const resolvedImageUrl =
+    imageUrl && imageUrl.startsWith('/uploads/') ? apiUrl(imageUrl) : imageUrl;
+
+  if (resolvedImageUrl && !imgFailed) {
     return (
       <div
         className={`group relative overflow-hidden bg-gradient-to-br ${bgClass} border border-stone-200/70 ${heightClass} ${className}`}
       >
         <img
-          src={imageUrl}
+          src={resolvedImageUrl}
           alt={name || category}
           onError={() => setImgFailed(true)}
           className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"

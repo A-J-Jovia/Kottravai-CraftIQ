@@ -1,8 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { CheckCircle2, Image as ImageIcon, MoveVertical, Sliders, Sparkles, Upload } from 'lucide-react';
-
-const API_BASE = import.meta.env.VITE_API_URL || '';
+import { apiUrl } from '../utils/api';
 
 const SURFACES = [
   { id: 'cylinder', label: 'Brass Flask' },
@@ -234,7 +233,9 @@ export default function LogoMockupCanvas({
     }
   }, [brandingMethod]);
 
-  const effectiveLogoSrc = localPreviewUrl || logoUrl;
+  const resolvedRemoteLogo =
+    logoUrl && logoUrl.startsWith('/uploads/') ? apiUrl(logoUrl) : logoUrl;
+  const effectiveLogoSrc = localPreviewUrl || resolvedRemoteLogo;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -302,7 +303,7 @@ export default function LogoMockupCanvas({
     try {
       const formData = new FormData();
       formData.append('logo', blob, filename);
-      const res = await fetch(`${API_BASE}/api/uploads/logo`, {
+      const res = await fetch(apiUrl('/api/uploads/logo'), {
         method: 'POST',
         body: formData,
       });

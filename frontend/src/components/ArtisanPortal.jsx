@@ -17,8 +17,7 @@ import {
 import ProductArtwork from './ProductArtwork';
 import { formatINR } from './CatalogExplorer';
 import { AnimatedNumber } from './MotionPrimitives';
-
-const API_BASE = import.meta.env.VITE_API_URL || '';
+import { apiUrl } from '../utils/api';
 
 export default function ArtisanPortal({ onDataUpdated }) {
   const [clusters, setClusters] = useState([]);
@@ -38,7 +37,7 @@ export default function ArtisanPortal({ onDataUpdated }) {
     setLoading(true);
     setError('');
     try {
-      const res = await fetch(`${API_BASE}/api/artisans/clusters`);
+      const res = await fetch(apiUrl('/api/artisans/clusters'));
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to load artisan clusters');
       const list = data.clusters || [];
@@ -97,7 +96,7 @@ export default function ArtisanPortal({ onDataUpdated }) {
       if (updateCap) body.daily_capacity = Math.max(1, Math.round(Number(dailyCapInput) || 1));
 
       const res = await fetch(
-        `${API_BASE}/api/artisans/clusters/${encodeURIComponent(activeCluster.artisan_group)}/capacity`,
+        apiUrl(`/api/artisans/clusters/${encodeURIComponent(activeCluster.artisan_group)}/capacity`),
         {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
@@ -129,7 +128,7 @@ export default function ArtisanPortal({ onDataUpdated }) {
     setError('');
     try {
       const res = await fetch(
-        `${API_BASE}/api/artisans/clusters/${encodeURIComponent(activeCluster.artisan_group)}/note`,
+        apiUrl(`/api/artisans/clusters/${encodeURIComponent(activeCluster.artisan_group)}/note`),
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },

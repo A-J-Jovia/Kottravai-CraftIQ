@@ -14,11 +14,11 @@ import BuyerFlow from './components/BuyerFlow';
 import CatalogExplorer from './components/CatalogExplorer';
 import { StepSlideTransition } from './components/MotionPrimitives';
 
+import { apiUrl } from './utils/api';
+
 const AdminPanel = lazy(() => import('./components/AdminPanel'));
 const ImpactPassport = lazy(() => import('./components/ImpactPassport'));
 const ArtisanPortal = lazy(() => import('./components/ArtisanPortal'));
-
-const API_BASE = import.meta.env.VITE_API_URL || '';
 
 function parseLocationRoute() {
   const path = window.location.pathname || '/';
@@ -110,8 +110,8 @@ export default function App() {
 
     try {
       const [healthRes, productsRes] = await Promise.all([
-        fetch(`${API_BASE}/api/health`),
-        fetch(`${API_BASE}/api/products`),
+        fetch(apiUrl('/api/health')),
+        fetch(apiUrl('/api/products')),
       ]);
 
       if (!healthRes.ok) {
