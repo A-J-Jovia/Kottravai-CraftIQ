@@ -1,138 +1,138 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { motion } from 'framer-motion';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Activity,
+  Hammer,
+  MapPin,
+  PackageCheck,
+  RefreshCw,
+  Plus,
+  Save,
+  Send,
+  Factory,
+  Sparkles,
   CheckCircle2,
   ClipboardList,
-  Factory,
-  Gauge,
-  MapPin,
-  MessageSquarePlus,
-  Package,
-  Plus,
-  RefreshCw,
-  Send,
-  Users,
 } from 'lucide-react';
 import ProductArtwork from './ProductArtwork';
-import { formatINR } from './CatalogExplorer';
-import { AnimatedNumber } from './MotionPrimitives';
 import { useToast } from './ToastProvider';
 import { apiUrl } from '../utils/api';
+import {
+  AnimatedCheckmark,
+  AnimatedNumber,
+  MaskedTextReveal,
+  SpotlightCard,
+  MagneticButton,
+  ShimmerSkeleton,
+} from './MotionPrimitives';
 
 export default function ArtisanPortal({ onDataUpdated }) {
   const { addToast } = useToast();
   const [clusters, setClusters] = useState([]);
-  const [selectedGroup, setSelectedGroup] = useState('');
-  const [selectedSkuId, setSelectedSkuId] = useState('');
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
-
-  const [dailyCapInput, setDailyCapInput] = useState(25);
-  const [storyDraft, setStoryDraft] = useState('');
-  const [statusNoteDraft, setStatusNoteDraft] = useState('');
+  const [selectedGroup, setSelectedGroup] = useState('');
+  const [capacityInput, setCapacityInput] = useState('');
+  const [storyInput, setStoryInput] = useState('');
+  const [noteInput, setNoteInput] = useState('');
   const [savingCap, setSavingCap] = useState(false);
   const [savingNote, setSavingNote] = useState(false);
 
-  async function fetchClusters(keepSelection = true) {
+  const loadClusters = useCallback(async () => {
     setLoading(true);
-    setError('');
     try {
       const res = await fetch(apiUrl('/api/artisans/clusters'));
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to load artisan clusters');
+      if (!res.ok) throw new Error(data.error || 'Failed to load clusters');
       const list = data.clusters || [];
       setClusters(list);
-      if (list.length > 0) {
-        const target =
-          keepSelection && selectedGroup
-            ? list.find((c) => c.artisan_group === selectedGroup) || list[0]
-            : list[0];
-        syncSelection(target);
-      }
+      setSelectedGroup((prev) => {
+        if (prev && list.some((c) => c.artisan_group === prev)) return prev;
+        return list[0]?.artisan_group || '';
+      });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to connect to Artisan Hub API');
+      addToast(err.message || 'Could not load artisan clusters', 'error');
     } finally {
       setLoading(false);
     }
-  }
-
-  function syncSelection(cluster) {
-    if (!cluster) return;
-    setSelectedGroup(cluster.artisan_group);
-    setDailyCapInput(cluster.avg_daily_capacity || 25);
-    setStoryDraft(cluster.artisan_story || '');
-    setStatusNoteDraft(cluster.live_status_note || '');
-    setSelectedSkuId('');
-  }
+  }, [addToast]);
 
   useEffect(() => {
-    fetchClusters(false);
-  }, []);
+    loadClusters();
+  }, [loadClusters]);
 
   const activeCluster = useMemo(
-    () => clusters.find((c) => c.artisan_group === selectedGroup) || null,
+    () => clusters.find((c) => c.artisan_group === selectedGroup) || clusters[0] || null,
     [clusters, selectedGroup]
   );
 
-  const totalNetworkStock = useMemo(
-    () => clusters.reduce((s, c) => s + (c.total_ready_stock || 0), 0),
-    [clusters]
-  );
+  useEffect(() => {
+    if (!activeCluster) return;
+    const avgCap =
+      activeCluster.skus?.length > 0
+        ? Math.round(activeCluster.combined_daily_capacity / activeCluster.skus.length)
+        : 25;
+    setCapacityInput(String(avgCap));
+    setStoryInput(activeCluster.artisan_story || '');
+    setNoteInput(activeCluster.live_status_note || '');
+  }, [activeCluster]);
 
-  const totalActiveOrders = useMemo(
-    () => clusters.reduce((s, c) => s + (c.active_orders?.length || 0), 0),
-    [clusters]
-  );
-
-  async function handleCapacityUpdate({ stockDelta = null, updateCap = false }) {
+  async function handleStockDelta(delta, productId = null) {
     if (!activeCluster) return;
     setSavingCap(true);
-    setNotice('');
-    setError('');
     try {
-      const body = {};
-      if (selectedSkuId) body.product_id = selectedSkuId;
-      if (stockDelta != null) body.stock_delta = stockDelta;
-      if (updateCap) body.daily_capacity = Math.max(1, Math.round(Number(dailyCapInput) || 1));
-
       const res = await fetch(
         apiUrl(`/api/artisans/clusters/${encodeURIComponent(activeCluster.artisan_group)}/capacity`),
         {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body),
+          body: JSON.stringify({
+            stock_delta: delta,
+            ...(productId ? { product_id: productId } : {}),
+          }),
         }
       );
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Capacity update failed');
-
-      setNotice(
-        stockDelta != null
-          ? `Logged +${stockDelta} handcrafted units into ready stock for ${activeCluster.artisan_group}.`
-          : `Updated workshop output to ${data.products[0]?.daily_capacity}/day — Buyer Studio delivery engine synced live.`
+      if (!res.ok) throw new Error(data.error || 'Stock update failed');
+      addToast(
+        `Logged +${delta} ready units for ${activeCluster.artisan_group}`,
+        'success'
       );
-      addToast({
-        title: stockDelta != null ? `+${stockDelta} Units Logged` : 'Workshop Capacity Synced',
-        message: `${activeCluster.artisan_group} updated live in MongoDB.`,
-        variant: 'success',
-      });
-      await fetchClusters(true);
-      if (onDataUpdated) await onDataUpdated();
+      await loadClusters();
+      onDataUpdated?.();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to update workshop telemetry');
+      addToast(err.message, 'error');
     } finally {
       setSavingCap(false);
     }
   }
 
-  async function handlePublishNote(e) {
+  async function handleSaveCapacity(e) {
+    e.preventDefault();
+    if (!activeCluster) return;
+    setSavingCap(true);
+    try {
+      const res = await fetch(
+        apiUrl(`/api/artisans/clusters/${encodeURIComponent(activeCluster.artisan_group)}/capacity`),
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ daily_capacity: Number(capacityInput) }),
+        }
+      );
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Capacity update failed');
+      addToast(`Updated daily workshop capacity for ${activeCluster.artisan_group}`, 'success');
+      await loadClusters();
+      onDataUpdated?.();
+    } catch (err) {
+      addToast(err.message, 'error');
+    } finally {
+      setSavingCap(false);
+    }
+  }
+
+  async function handleSaveNote(e) {
     e.preventDefault();
     if (!activeCluster) return;
     setSavingNote(true);
-    setNotice('');
-    setError('');
     try {
       const res = await fetch(
         apiUrl(`/api/artisans/clusters/${encodeURIComponent(activeCluster.artisan_group)}/note`),
@@ -140,400 +140,318 @@ export default function ArtisanPortal({ onDataUpdated }) {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            artisan_story: storyDraft,
-            live_status_note: statusNoteDraft,
+            live_status_note: noteInput,
+            artisan_story: storyInput,
           }),
         }
       );
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to publish workshop note');
-
-      setNotice(
-        `Published workshop update & artisan story for ${activeCluster.artisan_group} — live on QR Impact Passports.`
-      );
-      addToast({
-        title: 'Published to QR Impact Passports',
-        message: activeCluster.artisan_group,
-        variant: 'info',
-      });
-      await fetchClusters(true);
-      if (onDataUpdated) await onDataUpdated();
+      addToast('Workshop update published live to QR Impact Passports!', 'success');
+      await loadClusters();
+      onDataUpdated?.();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save cluster note');
+      addToast(err.message, 'error');
     } finally {
       setSavingNote(false);
     }
   }
 
+  const totalNetworkStock = useMemo(
+    () => clusters.reduce((s, c) => s + (c.total_ready_stock || 0), 0),
+    [clusters]
+  );
+
+  if (loading && clusters.length === 0) {
+    return (
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 py-8 space-y-5">
+        <ShimmerSkeleton className="h-36 rounded-3xl" />
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+          <ShimmerSkeleton className="h-64 rounded-2xl" />
+          <ShimmerSkeleton className="h-64 lg:col-span-2 rounded-2xl" />
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="space-y-6">
-      {/* Top Hero */}
-      <section className="rounded-2xl border border-forest-600/20 bg-gradient-to-r from-emerald-950 via-forest-800 to-forest-700 p-6 text-cream-50 shadow-sm">
-        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-          <div>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-0.5 text-[11px] font-bold uppercase tracking-wider text-emerald-100">
-              <Activity className="h-3.5 w-3.5" />
-              Live Tamil Nadu Cluster Telemetry
-            </span>
-            <h2 className="mt-2 text-2xl font-extrabold sm:text-3xl">
-              Kottravai Artisan Collective Hub
+    <div className="mx-auto max-w-7xl px-4 sm:px-6 py-8 space-y-8">
+      {/* Header Banner */}
+      <div className="rounded-3xl border border-emerald-400/20 bg-gradient-to-br from-[#0F1B15] via-[#080F0C] to-[#13100A] p-6 sm:p-8 shadow-obsidian flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+        <div className="space-y-2 max-w-2xl">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/35 bg-emerald-500/15 px-3 py-1 text-[11px] font-semibold text-emerald-200">
+            <Factory className="h-3.5 w-3.5" /> Live Cluster Capacity Telemetry
+          </span>
+          <MaskedTextReveal>
+            <h2 className="font-display text-2xl sm:text-4xl font-bold text-white">
+              Tamil Nadu Artisan Collective Hub
             </h2>
-            <p className="mt-1 max-w-2xl text-xs text-emerald-100/90">
-              Cluster leaders log daily crafted inventory, adjust workshop output capacity, and share live workshop notes straight to buyer Impact Passports.
-            </p>
-          </div>
-          <div className="grid grid-cols-3 gap-2.5 text-center text-xs">
-            <div className="rounded-xl bg-white/10 px-3 py-2.5 backdrop-blur-sm">
-              <div className="text-[10px] text-emerald-100">Clusters</div>
-              <div className="font-mono text-lg font-extrabold">{clusters.length}</div>
-            </div>
-            <div className="rounded-xl bg-white/10 px-3 py-2.5 backdrop-blur-sm">
-              <div className="text-[10px] text-emerald-100">Ready Stock</div>
-              <div className="font-mono text-lg font-extrabold">
-                <AnimatedNumber value={totalNetworkStock} format={(v) => Math.round(v).toLocaleString('en-IN')} />
-              </div>
-            </div>
-            <div className="rounded-xl bg-white/10 px-3 py-2.5 backdrop-blur-sm">
-              <div className="text-[10px] text-emerald-100">Active POs</div>
-              <div className="font-mono text-lg font-extrabold">{totalActiveOrders}</div>
-            </div>
-          </div>
+          </MaskedTextReveal>
+          <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed">
+            Cluster leaders log daily finished units and workshop output capacity here. Every update instantly recalculates buyer delivery timelines and split-order splits.
+          </p>
         </div>
-      </section>
 
-      {/* Cluster Telemetry Tiles Strip */}
-      {clusters.length > 0 && (
-        <section className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-          {clusters.slice(0, 8).map((c) => {
-            const active = c.artisan_group === selectedGroup;
-            return (
-              <motion.button
-                key={c.artisan_group}
-                type="button"
-                whileHover={{ y: -2 }}
-                whileTap={{ scale: 0.98 }}
-                onClick={() => syncSelection(c)}
-                className={`rounded-2xl border p-3.5 text-left transition ${
-                  active
-                    ? 'border-terracotta-500 bg-white shadow-heirloom ring-2 ring-terracotta-500/20'
-                    : 'border-stone-200 bg-white/85 hover:bg-white'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="truncate text-xs font-extrabold text-bark-900">
-                    {c.artisan_group}
-                  </span>
-                  <span
-                    className={`h-2 w-2 shrink-0 rounded-full ${
-                      c.total_ready_stock > 0 ? 'bg-emerald-500' : 'bg-amber-500'
-                    }`}
-                  />
-                </div>
-                <div className="mt-1 truncate text-[10px] text-forest-700">{c.artisan_location}</div>
-                <div className="mt-2 flex items-center justify-between font-mono text-[11px]">
-                  <span className="font-semibold text-bark-800">{c.total_ready_stock} stock</span>
-                  <span className="font-bold text-terracotta-700">{c.avg_daily_capacity}/d</span>
-                </div>
-              </motion.button>
-            );
-          })}
-        </section>
-      )}
-
-      {/* Cluster Selector Bar */}
-      <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-stone-200 bg-white p-4 shadow-sm">
-        <div className="flex flex-wrap items-center gap-3">
-          <label className="flex items-center gap-2 text-xs font-bold text-bark-900">
-            <Users className="h-4 w-4 text-terracotta-600" />
-            Select Collective:
-          </label>
-          <select
-            value={selectedGroup}
-            onChange={(e) => {
-              const found = clusters.find((c) => c.artisan_group === e.target.value);
-              syncSelection(found);
-            }}
-            className="min-w-[260px] rounded-xl border border-stone-200 bg-cream-50/60 px-3.5 py-2 text-xs font-bold text-bark-900 focus:border-forest-600 focus:outline-none"
+        <div className="flex flex-wrap items-center gap-3 shrink-0">
+          <div className="rounded-2xl border border-white/10 bg-black/45 px-4 py-3 text-center">
+            <span className="font-mono text-xl font-bold text-emerald-300 block">
+              {clusters.length}
+            </span>
+            <span className="text-[10px] uppercase text-zinc-400">Active Clusters</span>
+          </div>
+          <div className="rounded-2xl border border-white/10 bg-black/45 px-4 py-3 text-center">
+            <span className="font-mono text-xl font-bold text-champagne-300 block">
+              <AnimatedNumber value={totalNetworkStock} format={(v) => Math.round(v).toLocaleString('en-IN')} />
+            </span>
+            <span className="text-[10px] uppercase text-zinc-400">Total Ready Units</span>
+          </div>
+          <button
+            type="button"
+            onClick={loadClusters}
+            className="rounded-xl border border-white/15 bg-white/[0.05] hover:bg-white/[0.1] p-3 text-zinc-200"
+            title="Refresh telemetry"
           >
-            {clusters.map((c) => (
-              <option key={c.artisan_group} value={c.artisan_group}>
-                {c.artisan_group} ({c.artisan_location}) · {c.total_ready_stock} in stock
-              </option>
-            ))}
-          </select>
+            <RefreshCw className="h-4 w-4" />
+          </button>
         </div>
+      </div>
 
-        <button
-          type="button"
-          onClick={() => fetchClusters(true)}
-          disabled={loading}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 bg-cream-50 px-3.5 py-2 text-xs font-bold text-bark-800 hover:bg-cream-200"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-          Refresh Telemetry
-        </button>
-      </section>
+      {/* Cluster Switcher Tiles */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+        {clusters.map((c) => {
+          const active = c.artisan_group === activeCluster?.artisan_group;
+          return (
+            <button
+              key={c.artisan_group}
+              type="button"
+              onClick={() => setSelectedGroup(c.artisan_group)}
+              className={`text-left rounded-2xl border p-4 transition-all ${
+                active
+                  ? 'border-emerald-400/55 bg-emerald-500/15 shadow-emeraldGlow'
+                  : 'border-white/10 bg-[#0B120F]/90 hover:border-white/25'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] font-mono uppercase tracking-wider text-champagne-300 truncate">
+                  {c.artisan_location}
+                </span>
+                {active && <AnimatedCheckmark className="h-3.5 w-3.5 text-emerald-300 shrink-0" />}
+              </div>
+              <p className="text-sm font-bold text-white mt-1 line-clamp-1">
+                {c.artisan_group}
+              </p>
+              <div className="flex items-center justify-between mt-3 pt-2 border-t border-white/10 text-[11px] font-mono">
+                <span className="text-emerald-300">{c.total_ready_stock} stock</span>
+                <span className="text-zinc-400">{c.sku_count} SKUs</span>
+              </div>
+            </button>
+          );
+        })}
+      </div>
 
-      {notice && (
-        <motion.div
-          initial={{ opacity: 0, y: -6 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="flex items-center gap-2 rounded-2xl border border-emerald-600/30 bg-emerald-50 px-4 py-3 text-xs font-bold text-emerald-950"
-        >
-          <CheckCircle2 className="h-4 w-4 text-emerald-700" />
-          {notice}
-        </motion.div>
-      )}
-
-      {error && (
-        <div className="rounded-2xl border border-terracotta-500/40 bg-terracotta-50 px-4 py-3 text-xs font-bold text-terracotta-900">
-          {error}
-        </div>
-      )}
-
+      {/* Active Cluster Workshop Workbench */}
       {activeCluster && (
-        <div className="grid gap-6 lg:grid-cols-12">
-          {/* Left 7 columns: Live Controls + SKUs */}
-          <div className="space-y-5 lg:col-span-7">
-            <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
-              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-stone-200 pb-4">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Left 7 Cols: Stock, Capacity & SKUs */}
+          <div className="lg:col-span-7 space-y-5">
+            <SpotlightCard className="rounded-2xl border border-white/10 bg-[#0B120F]/95 p-6 space-y-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <h3 className="text-xl font-extrabold text-bark-900">
+                  <div className="inline-flex items-center gap-1.5 text-xs text-champagne-300">
+                    <MapPin className="h-3.5 w-3.5" /> {activeCluster.artisan_location}
+                  </div>
+                  <h3 className="font-display text-2xl font-bold text-white mt-1">
                     {activeCluster.artisan_group}
                   </h3>
-                  <p className="mt-0.5 flex items-center gap-1 text-xs font-semibold text-forest-700">
-                    <MapPin className="h-3.5 w-3.5" />
-                    {activeCluster.artisan_location} · {activeCluster.sku_count} SKU(s)
-                  </p>
                 </div>
-                <div className="flex gap-2 font-mono text-xs">
-                  <span className="rounded-xl bg-forest-50 px-3 py-1.5 font-bold text-forest-800 ring-1 ring-forest-600/20">
-                    Stock: {activeCluster.total_ready_stock}
+                <div className="flex items-center gap-2">
+                  <MagneticButton
+                    type="button"
+                    disabled={savingCap}
+                    onClick={() => handleStockDelta(10)}
+                    className="inline-flex items-center gap-1 rounded-xl border border-emerald-400/40 bg-emerald-500/20 hover:bg-emerald-500/30 px-3 py-2 text-xs font-bold text-emerald-200"
+                  >
+                    <Plus className="h-3.5 w-3.5" /> +10 Crafted Today
+                  </MagneticButton>
+                  <MagneticButton
+                    type="button"
+                    disabled={savingCap}
+                    onClick={() => handleStockDelta(25)}
+                    className="inline-flex items-center gap-1 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-obsidian-950 font-bold px-3 py-2 text-xs"
+                  >
+                    <Plus className="h-3.5 w-3.5" /> +25 Batch
+                  </MagneticButton>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-3 text-xs">
+                <div className="rounded-xl border border-white/10 bg-black/45 p-3">
+                  <span className="text-zinc-400 block">Cluster Ready Stock</span>
+                  <span className="font-mono text-lg font-bold text-emerald-300">
+                    {activeCluster.total_ready_stock} units
                   </span>
-                  <span className="rounded-xl bg-terracotta-50 px-3 py-1.5 font-bold text-terracotta-800 ring-1 ring-terracotta-500/20">
-                    {activeCluster.avg_daily_capacity}/day avg
+                </div>
+                <div className="rounded-xl border border-white/10 bg-black/45 p-3">
+                  <span className="text-zinc-400 block">Combined Daily Output</span>
+                  <span className="font-mono text-lg font-bold text-champagne-300">
+                    {activeCluster.combined_daily_capacity}/day
+                  </span>
+                </div>
+                <div className="rounded-xl border border-white/10 bg-black/45 p-3">
+                  <span className="text-zinc-400 block">Active Orders</span>
+                  <span className="font-mono text-lg font-bold text-white">
+                    {activeCluster.active_orders?.length || 0}
                   </span>
                 </div>
               </div>
 
-              {/* Target SKU + Quick Stock Log */}
-              <div className="mt-4 space-y-4">
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <label className="text-xs">
-                    <span className="font-bold text-bark-800">Target SKU Scope</span>
-                    <select
-                      value={selectedSkuId}
-                      onChange={(e) => {
-                        const skuId = e.target.value;
-                        setSelectedSkuId(skuId);
-                        if (skuId) {
-                          const foundSku = activeCluster.skus.find((s) => s._id === skuId);
-                          if (foundSku) setDailyCapInput(foundSku.daily_capacity);
-                        } else {
-                          setDailyCapInput(activeCluster.avg_daily_capacity);
-                        }
-                      }}
-                      className="mt-1 w-full rounded-xl border border-stone-200 bg-cream-50/40 px-3 py-2 text-xs font-semibold text-bark-900"
-                    >
-                      <option value="">All {activeCluster.sku_count} SKU(s) in cluster</option>
-                      {activeCluster.skus.map((s) => (
-                        <option key={s._id} value={s._id}>
-                          {s.name} (Stock {s.stock}, {s.daily_capacity}/day)
-                        </option>
-                      ))}
-                    </select>
+              <form
+                onSubmit={handleSaveCapacity}
+                className="flex flex-wrap items-end gap-3 pt-3 border-t border-white/10"
+              >
+                <div className="flex-1 min-w-[180px]">
+                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
+                    Set Cluster Daily Capacity (Units / SKU / Day)
                   </label>
-
-                  <div className="text-xs">
-                    <span className="font-bold text-bark-800">Log Today&apos;s Completed Units</span>
-                    <div className="mt-1 flex gap-2">
-                      <button
-                        type="button"
-                        disabled={savingCap}
-                        onClick={() => handleCapacityUpdate({ stockDelta: 10 })}
-                        className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl bg-forest-700 px-3 py-2 text-xs font-bold text-cream-50 hover:bg-forest-800 disabled:opacity-50"
-                      >
-                        <Plus className="h-3.5 w-3.5" />
-                        +10 Crafted
-                      </button>
-                      <button
-                        type="button"
-                        disabled={savingCap}
-                        onClick={() => handleCapacityUpdate({ stockDelta: 25 })}
-                        className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl bg-terracotta-600 px-3 py-2 text-xs font-bold text-white hover:bg-terracotta-700 disabled:opacity-50"
-                      >
-                        <Plus className="h-3.5 w-3.5" />
-                        +25 Crafted
-                      </button>
-                    </div>
-                  </div>
+                  <input
+                    type="number"
+                    min={1}
+                    value={capacityInput}
+                    onChange={(e) => setCapacityInput(e.target.value)}
+                    className="w-full rounded-xl border border-white/15 bg-black/50 px-3.5 py-2 text-sm font-mono text-white focus:border-emerald-400 focus:outline-none"
+                  />
                 </div>
+                <MagneticButton
+                  type="submit"
+                  disabled={savingCap}
+                  className="inline-flex items-center gap-2 rounded-xl bg-champagne-400 hover:bg-champagne-300 text-obsidian-950 font-bold px-4 py-2.5 text-xs"
+                >
+                  <Save className="h-3.5 w-3.5" /> Update Output Capacity
+                </MagneticButton>
+              </form>
+            </SpotlightCard>
 
-                {/* Live Daily Capacity Slider + Input */}
-                <div className="rounded-xl border border-stone-200 bg-cream-50/60 p-3.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <span className="flex items-center gap-1.5 font-bold text-bark-900">
-                      <Gauge className="h-4 w-4 text-terracotta-600" />
-                      Daily Workshop Output Capacity (units/working day)
-                    </span>
-                    <span className="font-mono font-bold text-forest-800">
-                      {dailyCapInput} units/day ·{' '}
-                      <span className="text-terracotta-700">
-                        Est. 500u lead: ~
-                        {Math.ceil(
-                          Math.max(0, 500 - (activeCluster.total_ready_stock || 0)) /
-                            Math.max(1, Number(dailyCapInput) || 1)
-                        ) + 10}
-                        d
-                      </span>
-                    </span>
-                  </div>
-                  <div className="mt-2.5 flex items-center gap-3">
-                    <input
-                      type="range"
-                      min={5}
-                      max={200}
-                      value={dailyCapInput}
-                      onChange={(e) => setDailyCapInput(Number(e.target.value))}
-                      className="flex-1 accent-terracotta-600"
-                    />
-                    <input
-                      type="number"
-                      min={1}
-                      value={dailyCapInput}
-                      onChange={(e) => setDailyCapInput(e.target.value)}
-                      className="w-20 rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-right font-mono text-xs font-bold"
-                    />
+            {/* Cluster SKUs */}
+            <div className="rounded-2xl border border-white/10 bg-[#0B120F]/90 p-5 space-y-3">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-zinc-400 flex items-center gap-2">
+                <Hammer className="h-3.5 w-3.5 text-champagne-300" /> Craft SKUs in this Cluster
+              </h4>
+              <div className="space-y-2.5">
+                {(activeCluster.skus || []).map((sku) => (
+                  <div
+                    key={sku._id}
+                    className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-black/40 p-3"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="h-11 w-11 rounded-xl overflow-hidden shrink-0 border border-white/10">
+                        <ProductArtwork product={sku} compact />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-white truncate">{sku.name}</p>
+                        <p className="text-[11px] font-mono text-zinc-400">
+                          Stock: <span className="text-emerald-300">{sku.stock}</span> · Cap:{' '}
+                          <span className="text-champagne-300">{sku.daily_capacity}/day</span>
+                        </p>
+                      </div>
+                    </div>
                     <button
                       type="button"
                       disabled={savingCap}
-                      onClick={() => handleCapacityUpdate({ updateCap: true })}
-                      className="rounded-xl bg-bark-900 px-4 py-2 text-xs font-bold text-white hover:bg-bark-800 disabled:opacity-50"
+                      onClick={() => handleStockDelta(10, sku._id)}
+                      className="shrink-0 rounded-lg border border-emerald-400/35 bg-emerald-500/15 hover:bg-emerald-500/25 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-200"
                     >
-                      Apply Capacity
+                      +10 Stock
                     </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Cluster SKUs */}
-            <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
-              <h4 className="mb-3 flex items-center gap-1.5 text-sm font-extrabold text-bark-900">
-                <Package className="h-4 w-4 text-forest-700" />
-                Cluster SKUs ({activeCluster.sku_count})
-              </h4>
-              <div className="space-y-2.5">
-                {activeCluster.skus.map((sku) => (
-                  <div
-                    key={sku._id}
-                    className="flex items-center justify-between gap-3 rounded-xl border border-stone-200 bg-cream-50/50 p-3 text-xs"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <ProductArtwork
-                        category={sku.category}
-                        mockupSurface={sku.mockup_surface}
-                        name={sku.name}
-                        imageUrl={sku.image_url}
-                        size="sm"
-                        className="shrink-0"
-                      />
-                      <div className="min-w-0">
-                        <div className="truncate font-bold text-bark-900">{sku.name}</div>
-                        <div className="text-[11px] text-bark-700">
-                          {sku.category} · {formatINR(sku.price_paise)}
-                        </div>
-                      </div>
-                    </div>
-                    <div className="shrink-0 text-right font-mono">
-                      <div className="font-bold text-forest-800">{sku.stock} in stock</div>
-                      <div className="text-[11px] text-terracotta-700">{sku.daily_capacity}/day</div>
-                    </div>
                   </div>
                 ))}
               </div>
             </div>
           </div>
 
-          {/* Right 5 columns: Active Orders + Workshop Note / Story */}
-          <div className="space-y-5 lg:col-span-5">
-            <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
-              <h4 className="mb-3 flex items-center gap-1.5 text-sm font-extrabold text-bark-900">
-                <ClipboardList className="h-4 w-4 text-terracotta-600" />
-                Active Production Orders ({activeCluster.active_orders.length})
+          {/* Right 5 Cols: Workshop Live Note & Active Production Orders */}
+          <div className="lg:col-span-5 space-y-5">
+            <form
+              onSubmit={handleSaveNote}
+              className="rounded-2xl border border-champagne-400/25 bg-[#0B120F]/95 p-5 space-y-4"
+            >
+              <div className="flex items-center gap-2">
+                <Sparkles className="h-4 w-4 text-champagne-300" />
+                <div>
+                  <h4 className="text-sm font-bold text-white">
+                    Live Workshop Note for QR Passport
+                  </h4>
+                  <p className="text-[11px] text-zinc-400">
+                    Appears live on client Impact Passports linked to this collective
+                  </p>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">
+                  Today&apos;s Workshop Status / Artisan Thank-You
+                </label>
+                <textarea
+                  rows={2}
+                  value={noteInput}
+                  onChange={(e) => setNoteInput(e.target.value)}
+                  placeholder="e.g., 14 women artisans completing polishing & beeswax coating on today's corporate batch!"
+                  className="w-full rounded-xl border border-white/15 bg-black/50 p-3 text-xs text-white placeholder:text-zinc-500 focus:border-champagne-400 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">
+                  Collective Heritage Story
+                </label>
+                <textarea
+                  rows={3}
+                  value={storyInput}
+                  onChange={(e) => setStoryInput(e.target.value)}
+                  className="w-full rounded-xl border border-white/15 bg-black/50 p-3 text-xs text-zinc-200 focus:border-emerald-400 focus:outline-none"
+                />
+              </div>
+
+              <MagneticButton
+                type="submit"
+                disabled={savingNote}
+                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-champagne-400 to-amber-300 text-obsidian-950 font-bold py-2.5 text-xs"
+              >
+                <Send className="h-3.5 w-3.5" />
+                {savingNote ? 'Publishing...' : 'Publish Live to QR Passports'}
+              </MagneticButton>
+            </form>
+
+            <div className="rounded-2xl border border-white/10 bg-[#0B120F]/90 p-5 space-y-3">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-zinc-400 flex items-center gap-2">
+                <ClipboardList className="h-3.5 w-3.5 text-emerald-400" /> Assigned Bulk Orders
               </h4>
-              {activeCluster.active_orders.length === 0 ? (
-                <p className="rounded-xl bg-cream-50 p-3 text-xs text-bark-700">
-                  No active corporate production orders queued for this cluster yet. Approved client orders appear here automatically.
+              {(!activeCluster.active_orders || activeCluster.active_orders.length === 0) ? (
+                <p className="text-xs text-zinc-500">
+                  No active production orders assigned to {activeCluster.artisan_group} yet.
                 </p>
               ) : (
                 <div className="space-y-2">
                   {activeCluster.active_orders.map((ord) => (
                     <div
-                      key={ord._id}
-                      className="rounded-xl border border-stone-200 bg-cream-50/70 p-3 text-xs"
+                      key={ord.quote_number}
+                      className="rounded-xl border border-emerald-400/20 bg-emerald-500/10 p-3 flex items-center justify-between gap-2 text-xs"
                     >
-                      <div className="flex items-center justify-between font-bold text-bark-900">
-                        <span className="font-mono">{ord.quote_number}</span>
-                        <span className="rounded-full bg-forest-50 px-2 py-0.5 text-[10px] font-bold text-forest-800">
-                          {ord.status}
-                        </span>
+                      <div>
+                        <p className="font-mono font-bold text-white">
+                          {ord.quote_number} · {ord.client_name}
+                        </p>
+                        <p className="text-[11px] text-zinc-300">
+                          {ord.quantity} hampers {ord.batch_label ? `(${ord.batch_label})` : ''}
+                        </p>
                       </div>
-                      <div className="mt-1 flex items-center justify-between text-[11px] text-bark-700">
-                        <span>{ord.client_name}</span>
-                        <span className="font-mono font-bold">
-                          {ord.quantity} hampers
-                          {ord.total_working_days ? ` · ${ord.total_working_days}d` : ''}
-                        </span>
-                      </div>
+                      <span className="inline-flex items-center gap-1 rounded-full bg-black/50 border border-emerald-400/35 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-300">
+                        <PackageCheck className="h-3 w-3" /> {ord.status}
+                      </span>
                     </div>
                   ))}
                 </div>
               )}
             </div>
-
-            <form
-              onSubmit={handlePublishNote}
-              className="space-y-3 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm"
-            >
-              <h4 className="flex items-center gap-1.5 text-sm font-extrabold text-bark-900">
-                <MessageSquarePlus className="h-4 w-4 text-forest-700" />
-                Workshop Dispatch Note &amp; Story
-              </h4>
-              <p className="text-[11px] text-bark-700">
-                Updates published here sync directly to buyer-facing <strong>QR Impact Passports</strong>.
-              </p>
-
-              <label className="block text-xs">
-                <span className="font-semibold text-bark-800">Live Workshop Note / Thank-You</span>
-                <input
-                  type="text"
-                  value={statusNoteDraft}
-                  onChange={(e) => setStatusNoteDraft(e.target.value)}
-                  placeholder='e.g. "Batch glazing complete — 42 weavers active today in Madurai!"'
-                  className="mt-1 w-full rounded-xl border border-stone-200 bg-cream-50/40 px-3 py-2 text-xs text-bark-900 focus:border-forest-600 focus:outline-none"
-                />
-              </label>
-
-              <label className="block text-xs">
-                <span className="font-semibold text-bark-800">Collective Story</span>
-                <textarea
-                  rows={3}
-                  value={storyDraft}
-                  onChange={(e) => setStoryDraft(e.target.value)}
-                  className="mt-1 w-full rounded-xl border border-stone-200 bg-cream-50/40 px-3 py-2 text-xs text-bark-900 focus:border-forest-600 focus:outline-none"
-                />
-              </label>
-
-              <button
-                type="submit"
-                disabled={savingNote}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-forest-800 px-4 py-2.5 text-xs font-bold text-cream-50 hover:bg-forest-900 disabled:opacity-50"
-              >
-                <Send className="h-3.5 w-3.5" />
-                {savingNote ? 'Publishing Update...' : 'Publish to Impact Passports'}
-              </button>
-            </form>
           </div>
         </div>
       )}

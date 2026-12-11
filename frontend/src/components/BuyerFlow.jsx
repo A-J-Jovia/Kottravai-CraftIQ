@@ -1,142 +1,126 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  AlertTriangle,
-  ArrowRight,
-  Award,
-  Briefcase,
-  CheckCircle2,
-  ChevronDown,
-  Clock,
-  Coffee,
-  Copy,
-  Cpu,
-  FileCheck2,
-  Layers,
-  Leaf,
-  Loader2,
-  MessageSquareText,
-  Plus,
-  RefreshCw,
-  ShieldAlert,
-  ShieldCheck,
-  Shirt,
   Sparkles,
-  Split,
-  Trash2,
-  Utensils,
+  ArrowRight,
+  ArrowLeft,
+  CheckCircle2,
+  AlertTriangle,
+  SlidersHorizontal,
   Wand2,
-  Zap,
+  Plus,
+  Trash2,
+  Save,
+  ShieldAlert,
+  TrendingDown,
+  Leaf,
+  Clock,
+  Layers,
+  ChevronDown,
+  ChevronUp,
+  Split,
+  Crown,
+  Users,
+  Check,
 } from 'lucide-react';
 import LogoMockupCanvas from './LogoMockupCanvas';
 import ProductArtwork from './ProductArtwork';
-import { formatINR, formatRupeesExact } from './CatalogExplorer';
-import {
-  AnimatedNumber,
-  MagneticButton,
-  StaggerGrid,
-  StepSlideTransition,
-  TiltCard,
-  TimelineSegmentBar,
-  TraySlotMeter,
-} from './MotionPrimitives';
 import { useToast } from './ToastProvider';
 import { apiUrl } from '../utils/api';
+import {
+  AnimatedCheckmark,
+  AnimatedNumber,
+  MagneticButton,
+  SpotlightCard,
+  StackedPresetDeck,
+  StepSlideTransition,
+  TimelineSegmentBar,
+  TraySlotMeter,
+  MaskedTextReveal,
+} from './MotionPrimitives';
 
 const PRESET_BRIEFS = [
   {
-    badge: 'Split Delivery Demo',
+    id: 'split-demo',
+    badge: 'Split-Delivery Demo',
     title: '500 New Year Executive Hampers',
-    units: '500 units · 18d',
-    budget: 'Max ₹1,450 incl. GST',
+    subtitle: 'Triggers 23d bottleneck → 375/125 split solver',
+    meta: '500 units · ₹1,450 · 18d · Maharashtra',
     text: '500 New Year hampers, max ₹1,450 each including GST and engraving, mix of Drinkware and Desk items, delivery in 18 days to Maharashtra.',
   },
   {
-    badge: 'On-Time Eco Mix',
-    title: '300 Diwali Employee Gift Kits',
-    units: '300 units · 25d',
-    budget: 'Max ₹1,450 incl. GST',
+    id: 'eco-diwali',
+    badge: 'On-Time Eco',
+    title: '300 Diwali Employee Hampers',
+    subtitle: 'Inter-state IGST · Drinkware + Desk blend',
+    meta: '300 units · ₹1,450 · 25d · Karnataka',
     text: '300 Diwali hampers for employees, max ₹1,450 each including GST and engraving, mix of Drinkware and Desk items, delivery in 25 days to Karnataka.',
   },
   {
-    badge: 'Tax-Smart GST Trap',
+    id: 'gst-trap',
+    badge: 'Tax-Smart Alert',
     title: '200 Client Appreciation Hampers',
-    units: '200 units · 20d',
-    budget: 'Under ₹1,600 · TN',
+    subtitle: 'Intra-state Tamil Nadu CGST+SGST & Mixed-GST',
+    meta: '200 units · ₹1,600 · 20d · Tamil Nadu',
     text: '200 client appreciation hampers under ₹1,600 with sleeve print to Tamil Nadu in 20 days.',
   },
 ];
 
-const CATEGORY_PILLS = [
-  { id: 'Drinkware', label: 'Drinkware', icon: Coffee },
-  { id: 'Desk', label: 'Desk', icon: Briefcase },
-  { id: 'Food', label: 'Food', icon: Utensils },
-  { id: 'Textile', label: 'Textile', icon: Shirt },
-  { id: 'Decor', label: 'Decor', icon: Sparkles },
-];
 const INDIAN_STATES = [
   'Tamil Nadu',
   'Karnataka',
   'Maharashtra',
-  'Telangana',
-  'Kerala',
   'Delhi',
+  'Telangana',
   'Gujarat',
-  'Uttar Pradesh',
-  'Haryana',
+  'Kerala',
   'West Bengal',
+  'Uttar Pradesh',
   'Rajasthan',
-  'Andhra Pradesh',
-  'Madhya Pradesh',
-  'Punjab',
-  'Odisha',
+  'Haryana',
 ];
+
+const ALL_CATEGORIES = ['Drinkware', 'Desk', 'Food', 'Textile', 'Decor'];
 
 const OPTION_THEMES = {
   lowest_cost: {
     ribbon: 'Best Budget Fit',
-    border: 'border-emerald-500/40',
-    ribbonBg: 'bg-emerald-700 text-white',
-    badge: 'bg-emerald-50 text-emerald-800 ring-emerald-600/20',
+    title: 'Lowest Cost Champion',
+    accentBorder: 'border-emerald-400/35',
+    badgeClass: 'bg-emerald-500/15 text-emerald-300 border-emerald-400/35',
+    glowRing: false,
   },
   max_impact: {
     ribbon: 'Highest Social Impact',
-    border: 'border-forest-700/45',
-    ribbonBg: 'bg-forest-800 text-cream-50',
-    badge: 'bg-forest-50 text-forest-800 ring-forest-600/25',
+    title: 'Max Artisan & ESG',
+    accentBorder: 'border-champagne-400/45',
+    badgeClass: 'bg-champagne-500/15 text-champagne-300 border-champagne-400/40',
+    glowRing: true,
   },
   premium: {
     ribbon: 'Leadership Choice',
-    border: 'border-terracotta-500/45',
-    ribbonBg: 'bg-terracotta-600 text-white',
-    badge: 'bg-amber-50 text-amber-900 ring-amber-600/25',
+    title: 'Premium Executive',
+    accentBorder: 'border-amber-400/40',
+    badgeClass: 'bg-amber-500/15 text-amber-300 border-amber-400/35',
+    glowRing: false,
   },
 };
 
-const PIPELINE_STAGES = [
-  {
-    step: '01',
-    title: 'Gemini JSON Parser',
-    desc: 'Extracts quantity, budget, state & deadline. Never guesses prices.',
-  },
-  {
-    step: '02',
-    title: 'Paise Constraint Solver',
-    desc: 'Checks 32k+ combinations using exact integer paise, slabs & HSN GST.',
-  },
-  {
-    step: '03',
-    title: 'Split-Delivery Engine',
-    desc: 'Binary-searches artisan group capacity for on-time Batch 1 + Batch 2.',
-  },
-  {
-    step: '04',
-    title: 'Admin Gatekeeper & PDF',
-    desc: 'Re-validates live stock & releases formal ₹ PDF with QR Passport.',
-  },
-];
+function formatRupees(paise) {
+  const r = Number(paise || 0) / 100;
+  return r.toLocaleString('en-IN', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
 
-const formatRupeesCompact = formatRupeesExact;
+function formatINRWhole(paise) {
+  const r = Number(paise || 0) / 100;
+  return r.toLocaleString('en-IN', {
+    minimumFractionDigits: Number.isInteger(r) ? 0 : 2,
+    maximumFractionDigits: 2,
+  });
+}
 
 export default function BuyerFlow({
   products = [],
@@ -148,79 +132,82 @@ export default function BuyerFlow({
   onOpenAdmin,
 }) {
   const { addToast } = useToast();
+
   const [activeStep, setActiveStep] = useState(1);
-  const [expandedBreakdownType, setExpandedBreakdownType] = useState(null);
-
-  useEffect(() => {
-    if (externalStep && [1, 2, 3, 4].includes(externalStep)) {
-      setActiveStep(externalStep);
-      if (onExternalStepHandled) onExternalStepHandled();
-    }
-  }, [externalStep, onExternalStepHandled]);
-
-  // Step 1 state
   const [rawBrief, setRawBrief] = useState(PRESET_BRIEFS[0].text);
   const [parsing, setParsing] = useState(false);
   const [parseError, setParseError] = useState('');
-  const [parserMeta, setParserMeta] = useState({
-    source: null,
-    missingFields: [],
-    clarifyingQuestion: null,
-  });
+  const [parserMeta, setParserMeta] = useState(null);
 
-  // Step 2 confirmed requirements
   const [reqs, setReqs] = useState({
-    client_name: '',
-    occasion: 'Corporate Gifting',
+    client_name: 'Corporate Client',
+    occasion: 'New Year',
     quantity: 500,
     max_budget_rupees: 1450,
     budget_includes_gst: true,
     deadline_days: 18,
-    categories: [],
+    categories: ['Drinkware', 'Desk'],
     branding_method: 'engraving',
     destination_state: 'Maharashtra',
     recipient_type: 'employee',
   });
+  const [missingFields, setMissingFields] = useState([]);
+  const [clarifyingQuestion, setClarifyingQuestion] = useState('');
 
-  // Step 3 options / split state
   const [recommending, setRecommending] = useState(false);
-  const [recommendError, setRecommendError] = useState('');
   const [recommendResult, setRecommendResult] = useState(null);
+  const [recommendError, setRecommendError] = useState('');
   const [splitBanner, setSplitBanner] = useState(null);
-  const [splitAnimating, setSplitAnimating] = useState(false);
+  const [splitAnimActive, setSplitAnimActive] = useState(false);
+  const [expandedPriceCards, setExpandedPriceCards] = useState({});
 
-  // Step 4 customizer & draft quote state
-  const [selectedOptionType, setSelectedOptionType] = useState('custom');
+  const [selectedOptionType, setSelectedOptionType] = useState('lowest_cost');
   const [builderProductIds, setBuilderProductIds] = useState([]);
   const [builderCheck, setBuilderCheck] = useState(null);
   const [checkingBuilder, setCheckingBuilder] = useState(false);
-  const [nlInstruction, setNlInstruction] = useState('');
-  const [nlApplying, setNlApplying] = useState(false);
-  const [nlFeedback, setNlFeedback] = useState('');
-  const [nlError, setNlError] = useState('');
-  const [logoUrl, setLogoUrl] = useState('');
-  const [logoKey, setLogoKey] = useState('');
-  const [clientNameInput, setClientNameInput] = useState('TechCorp India Pvt Ltd');
-  const [savingQuote, setSavingQuote] = useState(false);
-  const [savedQuote, setSavedQuote] = useState(null);
-  const [saveError, setSaveError] = useState('');
   const [addProductId, setAddProductId] = useState('');
 
-  // Multi-Tier Corporate Order state
   const [multiTierEnabled, setMultiTierEnabled] = useState(false);
   const [secondaryTier, setSecondaryTier] = useState({
-    tier_label: 'Tier 2: Leadership / Client Gift Box',
+    tier_label: 'Tier 2: Leadership Hampers',
     recipient_type: 'client',
     quantity: 50,
     product_ids: [],
   });
   const [multiTierCheck, setMultiTierCheck] = useState(null);
   const [checkingMultiTier, setCheckingMultiTier] = useState(false);
-  const [multiTierAddProductId, setMultiTierAddProductId] = useState('');
+
+  const [nlInstruction, setNlInstruction] = useState('');
+  const [nlRunning, setNlRunning] = useState(false);
+  const [nlFeedback, setNlFeedback] = useState('');
+  const [nlError, setNlError] = useState('');
+
+  const [logoUrl, setLogoUrl] = useState('');
+  const [logoKey, setLogoKey] = useState('');
+  const [savingQuote, setSavingQuote] = useState(false);
+  const [savedQuote, setSavedQuote] = useState(null);
+
+  useEffect(() => {
+    if (externalStep && [1, 2, 3, 4].includes(externalStep)) {
+      setActiveStep(externalStep);
+      onExternalStepHandled?.();
+    }
+  }, [externalStep, onExternalStepHandled]);
+
+  const productMap = useMemo(
+    () => new Map(products.map((p) => [String(p._id), p])),
+    [products]
+  );
+
+  const taxPreviewMode =
+    String(reqs.destination_state || '').trim().toLowerCase() ===
+    String(settings?.seller_state || 'Tamil Nadu').trim().toLowerCase()
+      ? 'CGST + SGST (Intra-State)'
+      : 'IGST (Inter-State)';
 
   async function handleParseBrief() {
     if (!rawBrief.trim()) {
-      setParseError('Please paste or select a gifting brief first.');
+      setParseError('Please enter a gifting brief or select a preset scenario.');
       return;
     }
     setParsing(true);
@@ -234,96 +221,76 @@ export default function BuyerFlow({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to parse brief');
 
-      setReqs({
-        client_name: data.client_name || '',
-        occasion: data.occasion || '',
-        quantity: data.quantity ?? '',
-        max_budget_rupees: data.max_budget_rupees ?? '',
-        budget_includes_gst: Boolean(data.budget_includes_gst),
-        deadline_days: data.deadline_days ?? '',
-        categories: Array.isArray(data.categories) ? data.categories : [],
-        branding_method: data.branding_method || 'none',
-        destination_state: data.destination_state || '',
-        recipient_type: data.recipient_type || 'employee',
-      });
-      if (data.client_name) {
-        setClientNameInput(data.client_name);
-      }
-      setParserMeta({
-        source: data.parser_source,
-        missingFields: data.missing_fields || [],
-        clarifyingQuestion: data.clarifying_question || null,
-      });
+      const ex = data.extracted || {};
+      setParserMeta({ source: data.parser_source, note: data.fallback_reason });
+      setReqs((prev) => ({
+        client_name: ex.client_name || prev.client_name || 'Corporate Client',
+        occasion: ex.occasion || prev.occasion || 'Corporate Gifting',
+        quantity: ex.quantity ?? '',
+        max_budget_rupees: ex.max_budget_rupees ?? '',
+        budget_includes_gst: ex.budget_includes_gst ?? true,
+        deadline_days: ex.deadline_days ?? '',
+        categories: Array.isArray(ex.categories) ? ex.categories : [],
+        branding_method: ex.branding_method || 'none',
+        destination_state: ex.destination_state || '',
+        recipient_type: ex.recipient_type || 'employee',
+      }));
+      setMissingFields(Array.isArray(data.missing_fields) ? data.missing_fields : []);
+      setClarifyingQuestion(data.clarifying_question || '');
       setActiveStep(2);
-      if (onStageChange) onStageChange('brief');
-      addToast({
-        title: `Brief Extracted (${data.parser_source === 'gemini' ? 'Gemini 2.5 Flash' : 'Offline Fallback'})`,
-        message: `${data.quantity || '?'} hampers · ${data.destination_state || 'State needed'}`,
-        variant: 'info',
-      });
+      onStageChange?.('brief');
+      addToast(
+        `Brief parsed (${data.parser_source === 'gemini' ? 'Gemini 2.5 Flash' : 'Deterministic Parser'})`,
+        'success'
+      );
     } catch (err) {
-      setParseError(err instanceof Error ? err.message : 'Unable to parse brief');
+      setParseError(err.message || 'Failed to analyze brief');
     } finally {
       setParsing(false);
     }
   }
 
-  function handleOpenManualForm() {
-    setParserMeta({ source: 'manual', missingFields: [], clarifyingQuestion: null });
-    setActiveStep(2);
-    if (onStageChange) onStageChange('brief');
-  }
-
-  function toggleCategory(cat) {
-    setReqs((prev) => {
-      const exists = prev.categories.includes(cat);
-      return {
-        ...prev,
-        categories: exists ? prev.categories.filter((c) => c !== cat) : [...prev.categories, cat],
-      };
-    });
-  }
-
-  async function runRecommend(overrideQty = null) {
-    const qtyNum = Number(overrideQty ?? reqs.quantity);
-    const budgetNum = reqs.max_budget_rupees
-      ? Math.round(Number(reqs.max_budget_rupees) * 100)
+  async function runRecommend(overrideReqs = null, splitMeta = null) {
+    const r = overrideReqs || reqs;
+    const qtyNum = Math.round(Number(r.quantity));
+    const budgetPaise = r.max_budget_rupees
+      ? Math.round(Number(r.max_budget_rupees) * 100)
       : null;
-    const deadlineNum = reqs.deadline_days ? Number(reqs.deadline_days) : null;
+    const deadlineNum = r.deadline_days ? Math.round(Number(r.deadline_days)) : null;
 
     if (!Number.isInteger(qtyNum) || qtyNum < 1) {
-      setRecommendError('Please enter a valid positive integer quantity.');
-      return;
-    }
-    if (!reqs.destination_state) {
-      setRecommendError('Please choose a destination state for GST calculation.');
+      setRecommendError('Please enter a valid positive quantity.');
       return;
     }
 
     setRecommending(true);
     setRecommendError('');
+    if (!splitMeta) setSplitBanner(null);
+
     try {
       const res = await fetch(apiUrl('/api/hampers/recommend'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           quantity: qtyNum,
-          max_budget_paise: budgetNum,
-          budget_includes_gst: reqs.budget_includes_gst,
+          max_budget_paise: budgetPaise,
+          budget_includes_gst: Boolean(r.budget_includes_gst),
           deadline_days: deadlineNum,
-          categories: reqs.categories,
-          branding_method: reqs.branding_method,
-          destination_state: reqs.destination_state,
-          recipient_type: reqs.recipient_type,
+          categories: r.categories || [],
+          branding_method: r.branding_method || 'none',
+          destination_state: r.destination_state || 'Tamil Nadu',
+          recipient_type: r.recipient_type || 'employee',
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Recommendation failed');
+      if (!res.ok) throw new Error(data.error || 'Recommendation engine error');
+
       setRecommendResult(data);
+      if (splitMeta) setSplitBanner(splitMeta);
       setActiveStep(3);
-      if (onStageChange) onStageChange('options');
+      onStageChange?.('options');
     } catch (err) {
-      setRecommendError(err instanceof Error ? err.message : 'Failed to generate options');
+      setRecommendError(err.message || 'Could not compute hamper recommendations');
     } finally {
       setRecommending(false);
     }
@@ -331,33 +298,47 @@ export default function BuyerFlow({
 
   async function handleAcceptSplitDelivery() {
     const split = recommendResult?.split_suggestions;
-    if (!split?.on_time_qty) return;
-    setSplitAnimating(true);
-    setSplitBanner({
-      original_qty: Number(reqs.quantity),
+    if (!split?.split_recommended) return;
+    setSplitAnimActive(true);
+    const totalReq = Number(reqs.quantity);
+    const updatedReqs = { ...reqs, quantity: split.on_time_qty };
+    const meta = {
+      split_recommended: true,
+      total_requested_qty: totalReq,
       on_time_qty: split.on_time_qty,
       on_time_days: split.on_time_days,
       remaining_qty: split.remaining_qty,
       remaining_days: split.remaining_days,
+      batch2_days: split.remaining_days,
+      batch1_pricing: split.batch1_pricing,
+      batch2_pricing: split.batch2_pricing,
       batch1_total_paise: split.batch1_pricing?.grand_total_paise,
       batch2_total_paise: split.batch2_pricing?.grand_total_paise,
       combined_total_paise: split.combined_total_paise,
-      proposal_text: split.proposal_text,
-    });
+    };
+
     setTimeout(async () => {
-      setReqs((prev) => ({ ...prev, quantity: split.on_time_qty }));
-      await runRecommend(split.on_time_qty);
-      setSplitAnimating(false);
+      setReqs(updatedReqs);
+      await runRecommend(updatedReqs, meta);
+      setSplitAnimActive(false);
+      addToast(
+        `Split activated: ${split.on_time_qty} units on time + ${split.remaining_qty} in Batch 2`,
+        'success'
+      );
     }, 550);
   }
 
-  async function runBuilderCheck(productIds, overrideQty = null, overrideBranding = null) {
+  async function runBuilderCheck(
+    productIds,
+    overrideQty = reqs.quantity,
+    overrideBranding = null
+  ) {
     if (!productIds || productIds.length === 0) return;
-    const qtyNum = Number(overrideQty ?? reqs.quantity);
-    const branding = overrideBranding ?? reqs.branding_method;
+    const qtyNum = Math.max(1, Math.round(Number(overrideQty) || 1));
     const budgetNum = reqs.max_budget_rupees
       ? Math.round(Number(reqs.max_budget_rupees) * 100)
       : null;
+    const branding = overrideBranding ?? reqs.branding_method;
     const deadlineNum = reqs.deadline_days ? Number(reqs.deadline_days) : null;
 
     setCheckingBuilder(true);
@@ -384,7 +365,7 @@ export default function BuyerFlow({
         await runMultiTierCheck(productIds, qtyNum, secondaryTier, branding);
       }
     } catch (err) {
-      setNlError(err instanceof Error ? err.message : 'Failed to check hamper');
+      setNlError(err.message || 'Failed to check hamper');
     } finally {
       setCheckingBuilder(false);
     }
@@ -434,7 +415,7 @@ export default function BuyerFlow({
       if (!res.ok) throw new Error(data.error || 'Multi-tier check failed');
       setMultiTierCheck(data);
     } catch (err) {
-      setNlError(err instanceof Error ? err.message : 'Failed to evaluate multi-tier order');
+      setNlError(err.message || 'Failed to evaluate multi-tier order');
     } finally {
       setCheckingMultiTier(false);
     }
@@ -478,7 +459,7 @@ export default function BuyerFlow({
     setSavedQuote(null);
     setNlFeedback('');
     setActiveStep(4);
-    if (onStageChange) onStageChange('customizer');
+    onStageChange?.('customizer');
     await runBuilderCheck(ids);
   }
 
@@ -492,28 +473,22 @@ export default function BuyerFlow({
   }
 
   async function handleRemoveBuilderItem(removeId) {
-    if (builderProductIds.length <= 1) return;
+    if (builderProductIds.length <= 1) {
+      setNlError('At least 1 item must remain in a hamper.');
+      return;
+    }
     const nextIds = builderProductIds.filter((id) => id !== removeId);
     setBuilderProductIds(nextIds);
     setSavedQuote(null);
     await runBuilderCheck(nextIds);
   }
 
-  async function handleQuantityChangeInBuilder(newQty) {
-    const q = Math.max(1, Math.round(Number(newQty) || 1));
-    setReqs((prev) => ({ ...prev, quantity: q }));
-    setSavedQuote(null);
-    await runBuilderCheck(builderProductIds, q);
-  }
-
   async function handleNaturalLanguageEdit(e) {
     e.preventDefault();
-    if (!nlInstruction.trim() || builderProductIds.length === 0) return;
-
-    setNlApplying(true);
+    if (!nlInstruction.trim()) return;
+    setNlRunning(true);
     setNlError('');
     setNlFeedback('');
-    setSavedQuote(null);
     try {
       const res = await fetch(apiUrl('/api/hampers/nl-edit'), {
         method: 'POST',
@@ -521,7 +496,7 @@ export default function BuyerFlow({
         body: JSON.stringify({
           instruction: nlInstruction,
           product_ids: builderProductIds,
-          quantity: Number(reqs.quantity),
+          quantity: Math.max(1, Math.round(Number(reqs.quantity) || 1)),
           max_budget_paise: reqs.max_budget_rupees
             ? Math.round(Number(reqs.max_budget_rupees) * 100)
             : null,
@@ -533,374 +508,330 @@ export default function BuyerFlow({
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Could not apply natural-language edit');
+      if (!res.ok) throw new Error(data.error || 'Natural language edit failed');
 
-      setBuilderProductIds(data.updated_product_ids);
-      setBuilderCheck(data);
-      setNlFeedback(data.swap_summary);
-      setNlInstruction('');
-      if (multiTierEnabled && secondaryTier.product_ids.length > 0) {
-        await runMultiTierCheck(data.updated_product_ids, reqs.quantity, secondaryTier);
+      if (Array.isArray(data.updated_product_ids)) {
+        setBuilderProductIds(data.updated_product_ids);
       }
+      if (data.evaluation) {
+        setBuilderCheck(data.evaluation);
+      }
+      setNlFeedback(data.explanation || 'Updated hamper configuration!');
+      setNlInstruction('');
+      setSavedQuote(null);
+      addToast('Hamper updated via natural language edit', 'success');
     } catch (err) {
-      setNlError(err instanceof Error ? err.message : 'NL edit failed');
+      setNlError(err.message || 'Could not apply natural-language edit');
     } finally {
-      setNlApplying(false);
+      setNlRunning(false);
     }
   }
 
   async function handleSaveDraftQuote() {
-    if (builderProductIds.length === 0) return;
     setSavingQuote(true);
-    setSaveError('');
+    setNlError('');
     try {
+      const qtyNum = Math.max(1, Math.round(Number(reqs.quantity) || 1));
+      const useMulti = multiTierEnabled && secondaryTier.product_ids.length > 0;
+      const tiersPayload = useMulti
+        ? [
+            {
+              tier_label: 'Tier 1: Staff / Primary Hampers',
+              recipient_type: reqs.recipient_type,
+              quantity: qtyNum,
+              product_ids: builderProductIds,
+            },
+            {
+              tier_label: secondaryTier.tier_label || 'Tier 2: Leadership Hampers',
+              recipient_type: secondaryTier.recipient_type,
+              quantity: Math.max(1, Math.round(Number(secondaryTier.quantity) || 1)),
+              product_ids: secondaryTier.product_ids,
+            },
+          ]
+        : [];
+
       const res = await fetch(apiUrl('/api/quotes'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          client_name: clientNameInput || 'Corporate Client',
+          client_name: reqs.client_name || 'Corporate Client',
           recipient_type: reqs.recipient_type,
           raw_brief: rawBrief,
           confirmed_requirements: reqs,
-          selected_option_type: selectedOptionType,
+          selected_option_type: selectedOptionType || 'custom',
           product_ids: builderProductIds,
-          quantity: Number(reqs.quantity),
-          tiers:
-            multiTierEnabled && secondaryTier.product_ids.length > 0
-              ? [
-                  {
-                    tier_label: 'Tier 1: Staff / Primary Hampers',
-                    recipient_type: reqs.recipient_type,
-                    quantity: Number(reqs.quantity),
-                    product_ids: builderProductIds,
-                  },
-                  {
-                    tier_label: secondaryTier.tier_label || 'Tier 2: Leadership / Client Gift Box',
-                    recipient_type: secondaryTier.recipient_type,
-                    quantity: Math.max(1, Math.round(Number(secondaryTier.quantity) || 1)),
-                    product_ids: secondaryTier.product_ids,
-                  },
-                ]
-              : undefined,
+          quantity: qtyNum,
           branding_method: reqs.branding_method,
-          destination_state: reqs.destination_state,
+          destination_state: reqs.destination_state || 'Tamil Nadu',
           deadline_days: reqs.deadline_days ? Number(reqs.deadline_days) : null,
-          logo_url: logoUrl,
-          logo_key: logoKey,
-          split_delivery: splitBanner
-            ? { total_requested_qty: splitBanner.original_qty }
-            : null,
+          logo_url: logoUrl || '',
+          logo_key: logoKey || '',
+          split_delivery: splitBanner || null,
+          tiers: tiersPayload,
         }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to save draft quote');
+
       setSavedQuote(data.quote);
-      if (onQuoteCreated) onQuoteCreated(data.quote);
-      addToast({
-        title: `Draft Quote ${data.quote.quote_number} Saved`,
-        message: 'Ready for Kottravai Admin Gatekeeper re-check & PDF release.',
-        variant: 'success',
-      });
+      onQuoteCreated?.(data.quote);
+      addToast(`Draft Quote ${data.quote.quote_number} saved for Admin release!`, 'success');
     } catch (err) {
-      setSaveError(err instanceof Error ? err.message : 'Could not save draft quote');
+      setNlError(err.message || 'Could not save quote');
     } finally {
       setSavingQuote(false);
     }
   }
 
-  const availableProductsToAdd = useMemo(() => {
-    const chosen = new Set(builderProductIds);
-    return products.filter((p) => !chosen.has(p._id));
-  }, [products, builderProductIds]);
+  const builderItems = useMemo(
+    () => builderProductIds.map((id) => productMap.get(String(id))).filter(Boolean),
+    [builderProductIds, productMap]
+  );
 
-  const stepItems = [
-    { num: 1, title: 'Brief Intake' },
-    { num: 2, title: 'Confirm Details' },
-    { num: 3, title: '3 Strategic Options' },
-    { num: 4, title: 'Customize & Mockup' },
-  ];
+  const slabUnitPriceByProduct = useMemo(() => {
+    const map = new Map();
+    const list = builderCheck?.pricing?.item_breakdown || [];
+    for (const row of list) {
+      map.set(String(row.product_id), row.unit_price_paise);
+    }
+    return map;
+  }, [builderCheck]);
 
-  const progressPercent = ((activeStep - 1) / (stepItems.length - 1)) * 100;
+  const activeGrandTotalPaise =
+    multiTierEnabled && multiTierCheck?.combined_grand_total_paise
+      ? multiTierCheck.combined_grand_total_paise
+      : builderCheck?.pricing?.grand_total_paise || 0;
 
   return (
-    <div className="space-y-6">
-      {/* Animated 4-Step Progress Bar */}
-      <nav
-        aria-label="Buyer Workflow Steps"
-        className="rounded-2xl border border-stone-200/80 bg-white/85 p-3 shadow-sm backdrop-blur"
-      >
-        <div className="relative">
-          <div className="mb-2 hidden h-1 w-full overflow-hidden rounded-full bg-cream-200 sm:block">
-            <motion.div
-              className="h-full rounded-full bg-gradient-to-r from-forest-700 to-terracotta-500"
-              initial={false}
-              animate={{ width: `${Math.max(8, progressPercent)}%` }}
-              transition={{ type: 'spring', stiffness: 260, damping: 28 }}
-            />
-          </div>
-          <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {stepItems.map((s) => {
-              const isCurrent = activeStep === s.num;
-              const isDone = activeStep > s.num;
-              const canJump =
-                s.num === 1 ||
-                (s.num === 2 && activeStep >= 2) ||
-                (s.num === 3 && recommendResult) ||
-                (s.num === 4 && builderProductIds.length > 0);
-              return (
-                <li key={s.num}>
-                  <button
-                    type="button"
-                    disabled={!canJump}
-                    onClick={() => canJump && setActiveStep(s.num)}
-                    className={`relative flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold transition ${
-                      isCurrent
-                        ? 'text-cream-50'
-                        : isDone
-                        ? 'bg-forest-50 text-forest-800 hover:bg-forest-100'
-                        : 'bg-cream-100/70 text-bark-700/70'
-                    }`}
-                  >
-                    {isCurrent && (
-                      <motion.span
-                        layoutId="activeStepPill"
-                        transition={{ type: 'spring', stiffness: 400, damping: 32 }}
-                        className="absolute inset-0 rounded-xl bg-forest-800 shadow-sm"
-                      />
-                    )}
-                    <span
-                      className={`relative z-10 flex h-6 w-6 shrink-0 items-center justify-center rounded-full font-mono text-xs font-bold ${
-                        isCurrent
-                          ? 'bg-terracotta-500 text-white'
-                          : isDone
-                          ? 'bg-forest-700 text-white'
-                          : 'bg-cream-200 text-bark-800'
-                      }`}
-                    >
-                      {s.num}
-                    </span>
-                    <span className="relative z-10">{s.title}</span>
-                  </button>
-                </li>
-              );
-            })}
-          </ol>
-        </div>
-      </nav>
-
-      <StepSlideTransition stepKey={`step-${activeStep}`}>
-        {/* STEP 1: EXECUTIVE HERO & AI COMMAND STUDIO */}
-        {activeStep === 1 && (
-          <div className="space-y-5">
-            {/* Top Editorial Hero Banner */}
-            <motion.div
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.35 }}
-              className="relative overflow-hidden rounded-3xl border border-stone-200/90 bg-gradient-to-br from-white via-cream-50 to-terracotta-50/55 p-6 shadow-heirloom sm:p-7"
+    <div className="mx-auto max-w-7xl px-4 sm:px-6 py-7 space-y-7">
+      {/* Animated 4-Step Wizard Bar */}
+      <div className="rounded-2xl border border-white/10 bg-[#0B120F]/80 backdrop-blur-md p-2 flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
+        {[
+          { num: 1, title: 'Brief Intake' },
+          { num: 2, title: 'Confirm Details' },
+          { num: 3, title: '3 Strategic Options' },
+          { num: 4, title: 'Customize & Mockup' },
+        ].map((step) => {
+          const active = activeStep === step.num;
+          const done = activeStep > step.num;
+          return (
+            <button
+              key={step.num}
+              type="button"
+              onClick={() => {
+                if (step.num <= activeStep || (step.num === 3 && recommendResult) || (step.num === 4 && builderProductIds.length > 0)) {
+                  setActiveStep(step.num);
+                }
+              }}
+              className={`relative flex-1 min-w-[140px] flex items-center justify-center gap-2 rounded-xl py-2.5 px-3 text-xs font-semibold transition-colors ${
+                active
+                  ? 'text-white'
+                  : done
+                  ? 'text-emerald-300 hover:text-emerald-200'
+                  : 'text-zinc-500'
+              }`}
             >
-              <div className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full bg-gold-400/10 blur-2xl" />
-              <div className="relative flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-                <div className="max-w-2xl">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-forest-50 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-forest-800 ring-1 ring-forest-600/20">
-                    <Sparkles className="h-3.5 w-3.5 text-terracotta-600" />
-                    Heirloom Craft × Deterministic B2B Telemetry
-                  </span>
-                  <h2 className="mt-3 font-display text-3xl font-extrabold leading-tight tracking-tight text-bark-900 sm:text-4xl">
-                    Sustainable Corporate Gifting, Guaranteed to the Exact Paisa.
-                  </h2>
-                  <p className="mt-2 text-sm leading-relaxed text-bark-700">
-                    Describe your occasion in plain English. Gemini extracts requirements while deterministic code locks HSN GST, box capacity, and Tamil Nadu artisan lead times in under 2 minutes.
-                  </p>
+              {active && (
+                <motion.span
+                  layoutId="activeStepPill"
+                  transition={{ type: 'spring', stiffness: 400, damping: 32 }}
+                  className="absolute inset-0 rounded-xl bg-gradient-to-r from-emerald-500/25 via-emerald-600/15 to-champagne-500/15 border border-emerald-400/40"
+                />
+              )}
+              <span
+                className={`relative z-10 h-5 w-5 rounded-full flex items-center justify-center text-[11px] font-mono ${
+                  done
+                    ? 'bg-emerald-500/20 border border-emerald-400/50 text-emerald-300'
+                    : active
+                    ? 'bg-emerald-400 text-obsidian-950 font-bold'
+                    : 'bg-white/5 border border-white/10 text-zinc-500'
+                }`}
+              >
+                {done ? <AnimatedCheckmark className="h-3 w-3 text-emerald-300" /> : step.num}
+              </span>
+              <span className="relative z-10 whitespace-nowrap">{step.title}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Step Content */}
+      <StepSlideTransition stepKey={activeStep}>
+        {/* STEP 1: NETFLIX THEATER HERO + CONIC BEAM PROMPT STAGE */}
+        {activeStep === 1 && (
+          <div className="space-y-8">
+            {/* Hero Theater */}
+            <div className="relative overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-[#0E1914] via-[#080F0C] to-[#12100B] p-6 sm:p-10 shadow-obsidian">
+              <div className="pointer-events-none absolute -top-24 -right-24 h-72 w-72 rounded-full bg-emerald-500/15 blur-3xl" />
+              <div className="pointer-events-none absolute -bottom-24 left-12 h-64 w-64 rounded-full bg-champagne-500/10 blur-3xl" />
+
+              <div className="relative z-10 max-w-3xl space-y-4">
+                <div className="inline-flex items-center gap-2 rounded-full border border-champagne-400/30 bg-champagne-500/10 px-3 py-1 text-[11px] font-semibold text-champagne-200">
+                  <Sparkles className="h-3.5 w-3.5 text-champagne-300" />
+                  Women-Led Tamil Nadu Artisan Clusters · Verified B2B Quotes
                 </div>
 
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 lg:w-64 lg:grid-cols-1">
-                  <span className="inline-flex items-center gap-2 rounded-xl border border-emerald-600/20 bg-white/85 px-3.5 py-2 text-xs font-bold text-emerald-950 shadow-sm backdrop-blur">
-                    <Zap className="h-3.5 w-3.5 shrink-0 text-terracotta-600" />
-                    Quote Turnaround: &lt; 2 Mins
-                  </span>
-                  <span className="inline-flex items-center gap-2 rounded-xl border border-forest-600/20 bg-white/85 px-3.5 py-2 text-xs font-bold text-forest-900 shadow-sm backdrop-blur">
-                    <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-forest-700" />
-                    Integer-Paise &amp; GST Math
-                  </span>
-                  <span className="inline-flex items-center gap-2 rounded-xl border border-amber-600/20 bg-white/85 px-3.5 py-2 text-xs font-bold text-amber-950 shadow-sm backdrop-blur">
-                    <Leaf className="h-3.5 w-3.5 shrink-0 text-emerald-700" />
-                    17 Tamil Nadu Clusters
-                  </span>
+                <MaskedTextReveal>
+                  <h1 className="font-display text-3xl sm:text-5xl font-bold tracking-tight text-white leading-[1.12]">
+                    Crafted by Tamil Nadu Artisans.{' '}
+                    <span className="bg-gradient-to-r from-emerald-300 via-emerald-200 to-champagne-300 bg-clip-text text-transparent">
+                      Engineered by AI.
+                    </span>
+                  </h1>
+                </MaskedTextReveal>
+
+                <p className="text-sm sm:text-base text-zinc-300 max-w-2xl leading-relaxed">
+                  Paste any corporate gifting brief in plain English. Gemini 2.5 Flash extracts your constraints while our integer-paise solver guarantees every GST rule, artisan capacity, and split-delivery schedule.
+                </p>
+
+                <div className="flex flex-wrap gap-2.5 pt-1">
+                  {[
+                    '⚡ Turnaround < 2 Mins',
+                    '🛡️ 100% Deterministic Paise & GST',
+                    '🌿 Verified Artisan ESG Impact',
+                  ].map((pill) => (
+                    <span
+                      key={pill}
+                      className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-zinc-200"
+                    >
+                      {pill}
+                    </span>
+                  ))}
                 </div>
               </div>
-            </motion.div>
+            </div>
 
-            {/* 2-Column Command Studio */}
-            <div className="grid gap-6 lg:grid-cols-12">
-              {/* Left 7 Cols: Brief Composer + 3D-Layered Preset Deck */}
-              <div className="rounded-3xl border border-stone-200/90 bg-white p-6 shadow-heirloom lg:col-span-7">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold uppercase tracking-wider text-terracotta-600">
-                    Step 1 · Plain-English Brief Intake
-                  </span>
-                  <span className="rounded-full bg-cream-100 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-bark-700">
-                    {rawBrief.length} chars
-                  </span>
-                </div>
-
-                {/* 3D-Layered Clickable Preset Deck */}
-                <div className="mt-4 grid gap-3 sm:grid-cols-3">
-                  {PRESET_BRIEFS.map((preset) => {
-                    const selected = rawBrief === preset.text;
-                    return (
-                      <div key={preset.label || preset.title} className="relative pt-1.5">
-                        <div
-                          className={`absolute inset-x-2 top-0 h-4 rounded-xl border ${
-                            selected
-                              ? 'border-terracotta-400/50 bg-terracotta-100/70'
-                              : 'border-stone-200 bg-cream-200/60'
-                          }`}
-                        />
-                        <motion.button
-                          type="button"
-                          whileHover={{ y: -4 }}
-                          whileTap={{ scale: 0.98 }}
-                          onClick={() => setRawBrief(preset.text)}
-                          className={`relative w-full rounded-xl border p-3.5 text-left transition ${
-                            selected
-                              ? 'border-terracotta-500 bg-gradient-to-br from-white to-terracotta-50 shadow-md ring-2 ring-terracotta-500/20'
-                              : 'border-stone-200 bg-white hover:border-stone-300 hover:shadow-sm'
-                          }`}
-                        >
-                          <span
-                            className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                              selected
-                                ? 'bg-terracotta-600 text-white'
-                                : 'bg-cream-100 text-terracotta-700 ring-1 ring-terracotta-500/20'
-                            }`}
-                          >
-                            {preset.badge}
-                          </span>
-                          <div className="mt-2 text-xs font-extrabold text-bark-900">
-                            {preset.title}
-                          </div>
-                          <div className="mt-1.5 flex items-center justify-between font-mono text-[10px] text-bark-700">
-                            <span>{preset.units}</span>
-                            <span className="font-bold text-forest-800">{preset.budget}</span>
-                          </div>
-                        </motion.button>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {/* Textarea with AI Laser Scan Beam */}
-                <div className="relative mt-4 overflow-hidden rounded-2xl border border-stone-200 bg-cream-50/60 focus-within:border-forest-600 focus-within:ring-2 focus-within:ring-forest-600/20">
-                  {parsing && (
-                    <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden bg-emerald-950/5">
-                      <div className="animate-scan-beam h-full w-1/3 bg-gradient-to-r from-transparent via-emerald-400/35 to-transparent" />
-                    </div>
-                  )}
-                  <textarea
-                    rows={4}
-                    value={rawBrief}
-                    onChange={(e) => setRawBrief(e.target.value)}
-                    placeholder='e.g. "500 New Year hampers, max ₹1,450 each including GST and engraving, delivered in 18 days to Maharashtra."'
-                    className="relative z-0 w-full bg-transparent p-4 text-sm text-bark-900 placeholder:text-bark-700/50 focus:outline-none"
+            {/* 2-Column AI Studio + Live Guarantee Pipeline */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+              <div className="lg:col-span-7 space-y-5">
+                <div className="space-y-2">
+                  <p className="text-[11px] font-mono uppercase tracking-wider text-zinc-400">
+                    Scenario Preset Deck — Click any card to load
+                  </p>
+                  <StackedPresetDeck
+                    presets={PRESET_BRIEFS}
+                    selectedText={rawBrief}
+                    onSelect={(txt) => setRawBrief(txt)}
                   />
                 </div>
 
-                {parseError && (
-                  <p className="mt-2 text-xs font-semibold text-terracotta-600">{parseError}</p>
-                )}
-
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-                  <MagneticButton
-                    type="button"
-                    onClick={handleParseBrief}
-                    disabled={parsing}
-                    className="inline-flex items-center gap-2 rounded-xl bg-forest-800 px-5 py-3 text-sm font-bold text-cream-50 shadow-sm hover:bg-forest-900 disabled:opacity-60"
-                  >
-                    {parsing ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <Wand2 className="h-4 w-4 text-gold-400" />
+                {/* Conic Border Beam AI Composer */}
+                <div className="conic-beam rounded-2xl p-[1.5px] shadow-emeraldGlow">
+                  <div className="relative rounded-[14px] bg-[#09110D] p-5 space-y-4 overflow-hidden">
+                    {parsing && (
+                      <div className="pointer-events-none absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-emerald-400/20 to-transparent animate-scan-beam" />
                     )}
-                    {parsing ? 'Scanning Brief with Gemini AI...' : 'Analyze Brief with Gemini AI →'}
-                  </MagneticButton>
 
-                  <button
-                    type="button"
-                    onClick={handleOpenManualForm}
-                    className="text-xs font-semibold text-terracotta-700 underline underline-offset-4 hover:text-terracotta-600"
-                  >
-                    Fill Manual Form
-                  </button>
+                    <div className="flex items-center justify-between gap-2">
+                      <label
+                        htmlFor="brief-textarea"
+                        className="text-xs font-semibold uppercase tracking-wider text-emerald-300 flex items-center gap-2"
+                      >
+                        <Wand2 className="h-3.5 w-3.5" /> Corporate Gifting Brief
+                      </label>
+                      <span className="font-mono text-[11px] text-zinc-500">
+                        Gemini 2.5 Flash JSON + Fallback
+                      </span>
+                    </div>
+
+                    <textarea
+                      id="brief-textarea"
+                      rows={4}
+                      value={rawBrief}
+                      onChange={(e) => setRawBrief(e.target.value)}
+                      placeholder="e.g., 500 New Year hampers, max ₹1,450 each including GST and engraving, delivery in 18 days to Maharashtra."
+                      className="w-full rounded-xl border border-white/15 bg-black/50 p-3.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-emerald-400/60 focus:outline-none leading-relaxed"
+                    />
+
+                    {parseError && (
+                      <p className="text-xs text-rose-400 flex items-center gap-1.5">
+                        <AlertTriangle className="h-3.5 w-3.5" /> {parseError}
+                      </p>
+                    )}
+
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMissingFields([]);
+                          setClarifyingQuestion('');
+                          setActiveStep(2);
+                        }}
+                        className="text-xs text-zinc-400 hover:text-zinc-200 underline underline-offset-4"
+                      >
+                        Skip AI &amp; Fill Manual Form
+                      </button>
+
+                      <MagneticButton
+                        type="button"
+                        onClick={handleParseBrief}
+                        disabled={parsing}
+                        className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-400 hover:from-emerald-400 hover:to-emerald-300 text-obsidian-950 font-bold px-5 py-2.5 text-sm shadow-emeraldGlow disabled:opacity-60"
+                      >
+                        <Sparkles className={`h-4 w-4 ${parsing ? 'animate-spin' : ''}`} />
+                        <span>{parsing ? 'Scanning Brief with AI...' : 'Analyze Brief with Gemini AI'}</span>
+                        <ArrowRight className="h-4 w-4" />
+                      </MagneticButton>
+                    </div>
+                  </div>
                 </div>
               </div>
 
-              {/* Right 5 Cols: Animated SVG Pipeline Visualizer */}
-              <div className="relative flex flex-col justify-between overflow-hidden rounded-3xl bg-emerald-950 p-6 text-emerald-50 shadow-telemetry lg:col-span-5">
-                <div className="pointer-events-none absolute -bottom-16 -right-16 h-48 w-48 rounded-full bg-terracotta-500/15 blur-2xl" />
-                <div className="relative">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-300">
-                      <Cpu className="h-4 w-4" />
-                      Live Architecture Pipeline
-                    </div>
-                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-900 px-2.5 py-0.5 font-mono text-[10px] font-bold text-emerald-200">
-                      <span
-                        className={`h-1.5 w-1.5 rounded-full ${
-                          parsing ? 'animate-ping bg-gold-400' : 'animate-pulse bg-emerald-400'
-                        }`}
-                      />
-                      {parsing ? 'EXTRACTING' : 'READY'}
-                    </span>
-                  </div>
-                  <h3 className="mt-2 font-display text-xl font-bold text-white">
-                    AI reads the brief. Deterministic code guarantees every rupee.
+              {/* Right Column: Obsidian Architecture Guarantee */}
+              <div className="lg:col-span-5 rounded-2xl border border-emerald-400/20 bg-gradient-to-b from-[#0D1A14] to-[#080E0B] p-6 space-y-5 shadow-obsidian">
+                <div>
+                  <span className="text-[10px] font-mono uppercase tracking-widest text-champagne-300">
+                    Zero-Hallucination Architecture
+                  </span>
+                  <h3 className="font-display text-xl font-bold text-white mt-1">
+                    AI Reads. Code Calculates.
                   </h3>
-
-                  <div className="relative mt-4 space-y-2.5 pl-4">
-                    <svg
-                      className="pointer-events-none absolute bottom-4 left-1.5 top-4 w-2"
-                      viewBox="0 0 8 180"
-                      preserveAspectRatio="none"
-                    >
-                      <line
-                        x1="4"
-                        y1="0"
-                        x2="4"
-                        y2="180"
-                        stroke={parsing ? '#E2B45A' : '#34D399'}
-                        strokeWidth="2"
-                        strokeDasharray="4 4"
-                        strokeOpacity="0.45"
-                      />
-                    </svg>
-                    {PIPELINE_STAGES.map((stage, idx) => (
-                      <motion.div
-                        key={stage.step}
-                        animate={
-                          parsing && idx === 0
-                            ? { scale: [1, 1.02, 1], borderColor: 'rgba(226,180,90,0.75)' }
-                            : undefined
-                        }
-                        transition={{ repeat: parsing ? Infinity : 0, duration: 1.1 }}
-                        className="relative flex items-start gap-3 rounded-xl border border-emerald-800/75 bg-emerald-900/50 p-3 backdrop-blur-sm"
-                      >
-                        <span className="rounded-md bg-emerald-800 px-2 py-0.5 font-mono text-[11px] font-bold text-gold-100">
-                          {stage.step}
-                        </span>
-                        <div>
-                          <div className="text-xs font-bold text-white">{stage.title}</div>
-                          <div className="text-[11px] leading-snug text-emerald-200/85">
-                            {stage.desc}
-                          </div>
-                        </div>
-                      </motion.div>
-                    ))}
-                  </div>
+                  <p className="text-xs text-zinc-400 mt-1">
+                    Every rupee, HSN tax rate, and artisan cluster working day is verified deterministically in integer paise.
+                  </p>
                 </div>
 
-                <div className="relative mt-4 rounded-xl border border-emerald-800 bg-emerald-900/65 px-3.5 py-2.5 text-[11px] text-emerald-200">
-                  <strong className="text-white">Zero Hallucination Contract:</strong> LLMs never compute prices, GST slabs, stock, or working-day timelines.
+                <div className="space-y-3">
+                  {[
+                    {
+                      step: '01',
+                      title: 'Gemini Structured Extractor',
+                      desc: 'Extracts quantity, budget, state, categories & branding without inventing prices.',
+                    },
+                    {
+                      step: '02',
+                      title: 'Integer-Paise GST & Compliance',
+                      desc: 'Checks Bundled vs Itemised GST traps, CGST/SGST vs IGST, ₹5k & ₹20k Section 194R limits.',
+                    },
+                    {
+                      step: '03',
+                      title: 'Cluster Bottleneck Split Solver',
+                      desc: 'Aggregates Tamil Nadu cluster capacities and binary-searches exact on-time batch splits.',
+                    },
+                    {
+                      step: '04',
+                      title: 'Admin Gatekeeper & QR Passport',
+                      desc: 'Re-validates live stock before minting Unicode ₹ Proforma PDFs with QR impact tracking.',
+                    },
+                  ].map((item) => (
+                    <div
+                      key={item.step}
+                      className="flex items-start gap-3 rounded-xl border border-white/10 bg-white/[0.03] p-3"
+                    >
+                      <span className="font-mono text-xs font-bold text-emerald-400 mt-0.5">
+                        {item.step}
+                      </span>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-xs font-semibold text-white">{item.title}</p>
+                          <AnimatedCheckmark className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+                        </div>
+                        <p className="text-[11px] text-zinc-400 mt-0.5 leading-relaxed">
+                          {item.desc}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
             </div>
@@ -909,1347 +840,1080 @@ export default function BuyerFlow({
 
         {/* STEP 2: EDITABLE CONFIRMATION CARD */}
         {activeStep === 2 && (
-          <section className="rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
-            <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="mx-auto max-w-4xl rounded-3xl border border-white/10 bg-[#0B120F]/90 p-6 sm:p-8 shadow-obsidian space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
               <div>
-                <span className="text-xs font-bold uppercase tracking-wider text-terracotta-600">
-                  Step 2 · Verify &amp; Confirm Constraints
+                <span className="text-[11px] font-mono uppercase tracking-wider text-emerald-400">
+                  Step 2 · Constraint Confirmation
                 </span>
-                <h2 className="mt-0.5 text-2xl font-extrabold text-bark-900">
-                  Confirm your gifting requirements
+                <h2 className="font-display text-2xl font-bold text-white mt-0.5">
+                  Confirm Extracted Requirements
                 </h2>
               </div>
-              {parserMeta.source && (
-                <span className="rounded-full bg-cream-100 px-3 py-1 font-mono text-[11px] font-semibold text-bark-800 ring-1 ring-stone-200">
-                  Source:{' '}
-                  {parserMeta.source === 'gemini'
-                    ? 'Gemini 2.5 Flash'
-                    : parserMeta.source === 'fallback'
-                    ? 'Deterministic Offline Parser'
-                    : 'Manual Entry'}
+              {parserMeta?.source && (
+                <span className="rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3 py-1 text-[11px] font-mono text-emerald-300">
+                  Parsed via: {parserMeta.source}
                 </span>
               )}
             </div>
 
-            {parserMeta.clarifyingQuestion && (
-              <motion.div
-                initial={{ opacity: 0, scale: 0.98 }}
-                animate={{ opacity: 1, scale: 1 }}
-                className="mt-4 flex items-start gap-2.5 rounded-xl border border-amber-500/50 bg-amber-50 p-3.5 text-xs text-amber-950"
-              >
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 animate-pulse text-amber-700" />
-                <div>
-                  <p className="font-bold">Clarifying Question (Missing Fields Highlighted):</p>
-                  <p className="mt-0.5">{parserMeta.clarifyingQuestion}</p>
+            {missingFields.length > 0 && (
+              <div className="rounded-2xl border border-amber-400/40 bg-amber-500/10 p-4 flex items-start gap-3 animate-pulse">
+                <AlertTriangle className="h-5 w-5 text-amber-300 shrink-0 mt-0.5" />
+                <div className="space-y-1 text-xs">
+                  <p className="font-semibold text-amber-200">
+                    Missing critical details: {missingFields.join(', ')}
+                  </p>
+                  {clarifyingQuestion && <p className="text-amber-100/90">{clarifyingQuestion}</p>}
                 </div>
-              </motion.div>
+              </div>
             )}
 
-            <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-bark-800">
-                  Quantity (Hampers) *
+                <label className="block text-[11px] font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
+                  Client / Company Name
+                </label>
+                <input
+                  type="text"
+                  value={reqs.client_name}
+                  onChange={(e) => setReqs({ ...reqs, client_name: e.target.value })}
+                  className="w-full rounded-xl border border-white/15 bg-black/50 px-3.5 py-2.5 text-sm text-zinc-100 focus:border-emerald-400 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
+                  Quantity (Hampers)
                 </label>
                 <input
                   type="number"
                   min={1}
                   value={reqs.quantity}
                   onChange={(e) => setReqs({ ...reqs, quantity: e.target.value })}
-                  className={`mt-1 w-full rounded-xl border bg-cream-50/40 px-3 py-2.5 font-mono text-sm focus:outline-none ${
-                    parserMeta.missingFields.includes('quantity') && !reqs.quantity
-                      ? 'animate-pulse border-amber-500 ring-2 ring-amber-500/30'
-                      : 'border-stone-200 focus:border-forest-600'
-                  }`}
+                  className="w-full rounded-xl border border-white/15 bg-black/50 px-3.5 py-2.5 text-sm font-mono text-zinc-100 focus:border-emerald-400 focus:outline-none"
                 />
               </div>
 
               <div>
-                <div className="flex items-center justify-between">
-                  <label className="block text-xs font-semibold text-bark-800">
-                    Max Per-Unit Budget (₹)
-                  </label>
-                  <span className="font-mono text-xs font-bold text-terracotta-600">
-                    ₹{reqs.max_budget_rupees || 0}
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  min={300}
-                  max={5000}
-                  step={50}
-                  value={Number(reqs.max_budget_rupees) || 1450}
-                  onChange={(e) => setReqs({ ...reqs, max_budget_rupees: Number(e.target.value) })}
-                  className="mt-1.5 w-full accent-terracotta-600"
-                />
+                <label className="block text-[11px] font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
+                  Max Budget / Hamper (₹)
+                </label>
                 <input
                   type="number"
                   min={100}
                   value={reqs.max_budget_rupees}
                   onChange={(e) => setReqs({ ...reqs, max_budget_rupees: e.target.value })}
-                  className={`mt-1 w-full rounded-xl border bg-cream-50/40 px-3 py-2 font-mono text-sm focus:outline-none ${
-                    parserMeta.missingFields.includes('max_budget_rupees') && !reqs.max_budget_rupees
-                      ? 'animate-pulse border-amber-500 ring-2 ring-amber-500/30'
-                      : 'border-stone-200 focus:border-forest-600'
-                  }`}
+                  className="w-full rounded-xl border border-white/15 bg-black/50 px-3.5 py-2.5 text-sm font-mono text-zinc-100 focus:border-emerald-400 focus:outline-none"
                 />
-                <label className="mt-1.5 inline-flex items-center gap-2 text-xs text-bark-700">
-                  <input
-                    type="checkbox"
-                    checked={reqs.budget_includes_gst}
-                    onChange={(e) =>
-                      setReqs({ ...reqs, budget_includes_gst: e.target.checked })
-                    }
-                    className="rounded border-stone-300 text-forest-700"
-                  />
-                  Budget includes GST
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
+                  Deadline (Working Days)
                 </label>
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <label className="block text-xs font-semibold text-bark-800">
-                    Destination State *
-                  </label>
-                  {reqs.destination_state && (
-                    <span
-                      className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-bold ${
-                        reqs.destination_state === 'Tamil Nadu'
-                          ? 'bg-emerald-100 text-emerald-900'
-                          : 'bg-amber-100 text-amber-900'
-                      }`}
-                    >
-                      {reqs.destination_state === 'Tamil Nadu' ? 'CGST + SGST' : 'IGST'}
-                    </span>
-                  )}
-                </div>
-                <select
-                  value={reqs.destination_state}
-                  onChange={(e) => setReqs({ ...reqs, destination_state: e.target.value })}
-                  className={`mt-1 w-full rounded-xl border bg-cream-50/40 px-3 py-2.5 text-sm focus:outline-none ${
-                    parserMeta.missingFields.includes('destination_state') &&
-                    !reqs.destination_state
-                      ? 'animate-pulse border-amber-500 ring-2 ring-amber-500/30'
-                      : 'border-stone-200 focus:border-forest-600'
-                  }`}
-                >
-                  <option value="">Select Indian State...</option>
-                  {INDIAN_STATES.map((st) => (
-                    <option key={st} value={st}>
-                      {st}{' '}
-                      {st === 'Tamil Nadu'
-                        ? '(Intra-State CGST+SGST)'
-                        : '(Inter-State IGST)'}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between">
-                  <label className="block text-xs font-semibold text-bark-800">
-                    Deadline (Working Days)
-                  </label>
-                  <span className="font-mono text-xs font-bold text-forest-800">
-                    {reqs.deadline_days ? `${reqs.deadline_days}d` : 'Flexible'}
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  min={7}
-                  max={45}
-                  step={1}
-                  value={Number(reqs.deadline_days) || 18}
-                  onChange={(e) => setReqs({ ...reqs, deadline_days: Number(e.target.value) })}
-                  className="mt-1.5 w-full accent-forest-700"
-                />
                 <input
                   type="number"
                   min={1}
-                  placeholder="Optional (e.g. 18)"
                   value={reqs.deadline_days}
                   onChange={(e) => setReqs({ ...reqs, deadline_days: e.target.value })}
-                  className="mt-1 w-full rounded-xl border border-stone-200 bg-cream-50/40 px-3 py-2 font-mono text-sm focus:border-forest-600 focus:outline-none"
+                  placeholder="Optional"
+                  className="w-full rounded-xl border border-white/15 bg-black/50 px-3.5 py-2.5 text-sm font-mono text-zinc-100 focus:border-emerald-400 focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-bark-800">Branding Method</label>
+                <label className="block text-[11px] font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
+                  Destination State
+                </label>
                 <select
-                  value={reqs.branding_method}
-                  onChange={(e) => setReqs({ ...reqs, branding_method: e.target.value })}
-                  className="mt-1 w-full rounded-xl border border-stone-200 bg-cream-50/40 px-3 py-2.5 text-sm focus:border-forest-600 focus:outline-none"
+                  value={reqs.destination_state}
+                  onChange={(e) => setReqs({ ...reqs, destination_state: e.target.value })}
+                  className="w-full rounded-xl border border-white/15 bg-[#0B120F] px-3.5 py-2.5 text-sm text-zinc-100 focus:border-emerald-400 focus:outline-none"
                 >
-                  <option value="engraving">Laser Engraving (₹40/unit + ₹5,000 setup)</option>
-                  <option value="sleeve_print">Sleeve Print (₹25/unit + ₹3,000 setup)</option>
-                  <option value="none">No Branding (₹0)</option>
+                  <option value="">Select state...</option>
+                  {INDIAN_STATES.map((st) => (
+                    <option key={st} value={st}>
+                      {st}
+                    </option>
+                  ))}
                 </select>
+                <span className="inline-block mt-1.5 font-mono text-[10px] text-emerald-300">
+                  Tax Split: {taxPreviewMode}
+                </span>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-bark-800">
-                  Recipient Type (Tax Compliance)
+                <label className="block text-[11px] font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
+                  Branding Finish
                 </label>
                 <select
-                  value={reqs.recipient_type}
-                  onChange={(e) => setReqs({ ...reqs, recipient_type: e.target.value })}
-                  className="mt-1 w-full rounded-xl border border-stone-200 bg-cream-50/40 px-3 py-2.5 text-sm focus:border-forest-600 focus:outline-none"
+                  value={reqs.branding_method}
+                  onChange={(e) => setReqs({ ...reqs, branding_method: e.target.value })}
+                  className="w-full rounded-xl border border-white/15 bg-[#0B120F] px-3.5 py-2.5 text-sm text-zinc-100 focus:border-emerald-400 focus:outline-none"
                 >
-                  <option value="employee">Employee (₹5,000 perquisite check)</option>
-                  <option value="client">Business Client (₹20,000 Sec 194R TDS check)</option>
+                  <option value="engraving">Laser Engraving (+₹40/u + ₹5k setup)</option>
+                  <option value="sleeve_print">Sleeve Print (+₹25/u + ₹3k setup)</option>
+                  <option value="none">No Branding (₹0)</option>
                 </select>
               </div>
             </div>
 
-            <div className="mt-5">
-              <span className="block text-xs font-semibold text-bark-800">
-                Preferred Categories (leave unselected for any mix)
-              </span>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {CATEGORY_PILLS.map((cat) => {
-                  const Icon = cat.icon;
-                  const active = reqs.categories.includes(cat.id);
-                  return (
-                    <motion.button
-                      key={cat.id}
+            {/* Recipient + GST Inclusion Toggles */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-4 space-y-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                  Recipient Tax Profile
+                </span>
+                <div className="grid grid-cols-2 gap-2">
+                  {[
+                    { id: 'employee', label: 'Employees (₹5k alert)' },
+                    { id: 'client', label: 'Clients (₹20k 194R TDS)' },
+                  ].map((rt) => (
+                    <button
+                      key={rt.id}
                       type="button"
-                      whileTap={{ scale: 0.96 }}
-                      onClick={() => toggleCategory(cat.id)}
-                      className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-                        active
-                          ? 'bg-forest-700 text-cream-50 shadow-sm'
-                          : 'border border-stone-200 bg-cream-50 text-bark-800 hover:bg-cream-200'
+                      onClick={() => setReqs({ ...reqs, recipient_type: rt.id })}
+                      className={`rounded-xl py-2 px-3 text-xs font-semibold border transition-all ${
+                        reqs.recipient_type === rt.id
+                          ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-200'
+                          : 'border-white/10 bg-white/[0.03] text-zinc-400'
                       }`}
                     >
-                      <Icon className="h-3.5 w-3.5" />
-                      {cat.label}
-                    </motion.button>
+                      {rt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-4 flex items-center justify-between gap-3">
+                <div>
+                  <span className="text-xs font-semibold text-white">
+                    Budget Includes GST
+                  </span>
+                  <p className="text-[11px] text-zinc-400">
+                    Compare final GST-inclusive hamper price against ₹{reqs.max_budget_rupees || 0}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setReqs({ ...reqs, budget_includes_gst: !reqs.budget_includes_gst })
+                  }
+                  className={`rounded-full px-4 py-1.5 text-xs font-bold border transition-colors ${
+                    reqs.budget_includes_gst
+                      ? 'bg-emerald-500 text-obsidian-950 border-emerald-400'
+                      : 'bg-white/5 text-zinc-300 border-white/15'
+                  }`}
+                >
+                  {reqs.budget_includes_gst ? 'Includes GST' : 'Pre-Tax Only'}
+                </button>
+              </div>
+            </div>
+
+            {/* Category Pills */}
+            <div className="space-y-2">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                Preferred Categories (Optional — leave clear for all)
+              </span>
+              <div className="flex flex-wrap gap-2">
+                {ALL_CATEGORIES.map((cat) => {
+                  const selected = reqs.categories.includes(cat);
+                  return (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => {
+                        const next = selected
+                          ? reqs.categories.filter((c) => c !== cat)
+                          : [...reqs.categories, cat];
+                        setReqs({ ...reqs, categories: next });
+                      }}
+                      className={`rounded-full px-3.5 py-1.5 text-xs font-semibold border transition-all ${
+                        selected
+                          ? 'border-champagne-400/50 bg-champagne-500/20 text-champagne-200'
+                          : 'border-white/10 bg-white/[0.03] text-zinc-400 hover:text-zinc-200'
+                      }`}
+                    >
+                      {cat}
+                    </button>
                   );
                 })}
               </div>
             </div>
 
             {recommendError && (
-              <p className="mt-3 text-xs font-semibold text-terracotta-600">{recommendError}</p>
+              <p className="text-xs text-rose-400">{recommendError}</p>
             )}
 
-            <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-stone-200 pt-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-white/10">
               <button
                 type="button"
                 onClick={() => setActiveStep(1)}
-                className="rounded-xl border border-stone-200 bg-white px-4 py-2 text-xs font-semibold text-bark-800 hover:bg-cream-100"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] px-4 py-2.5 text-xs font-semibold text-zinc-200"
               >
-                ← Back to Brief
+                <ArrowLeft className="h-3.5 w-3.5" /> Back to Brief
               </button>
-              <motion.button
+
+              <MagneticButton
                 type="button"
-                whileHover={{ scale: 1.01 }}
-                whileTap={{ scale: 0.98 }}
+                onClick={() => runRecommend()}
                 disabled={recommending}
-                onClick={() => {
-                  setSplitBanner(null);
-                  runRecommend();
-                }}
-                className="inline-flex items-center gap-2 rounded-xl bg-terracotta-600 px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-terracotta-700 disabled:opacity-60"
+                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-400 hover:from-emerald-400 hover:to-emerald-300 text-obsidian-950 font-bold px-6 py-3 text-sm shadow-emeraldGlow disabled:opacity-60"
               >
-                {recommending ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <ArrowRight className="h-4 w-4" />
-                )}
-                {recommending ? 'Solving Combinations...' : 'Generate Hamper Options'}
-              </motion.button>
+                <SlidersHorizontal className="h-4 w-4" />
+                <span>{recommending ? 'Solving Constraints...' : 'Generate Hamper Options'}</span>
+                <ArrowRight className="h-4 w-4" />
+              </MagneticButton>
             </div>
-          </section>
+          </div>
         )}
 
-        {/* STEP 3: 3 STRATEGIC OPTIONS OR VISUAL TIMELINE SPLIT TRANSFORMER */}
+        {/* STEP 3: 3 STRATEGIC OPTIONS OR BURN/WIPE SPLIT-DELIVERY */}
         {activeStep === 3 && recommendResult && (
-          <section className="space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-stone-200 bg-white p-4 shadow-sm">
+          <div className="space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <span className="text-xs font-bold uppercase tracking-wider text-terracotta-600">
-                  Step 3 · Deterministic Constraint Engine
+                <span className="text-[11px] font-mono uppercase tracking-wider text-emerald-400">
+                  Step 3 · Constraint-Verified Strategic Options
                 </span>
-                <h2 className="text-xl font-extrabold text-bark-900">
-                  {recommendResult.options.length > 0
-                    ? `${recommendResult.options.length} Strategic Hamper Options`
-                    : 'Delivery Timeline Bottleneck Detected'}
+                <h2 className="font-display text-2xl sm:text-3xl font-bold text-white">
+                  {recommendResult.options?.length > 0
+                    ? `3 Verified Configurations for ${reqs.quantity} Hampers`
+                    : 'Delivery Bottleneck Detected'}
                 </h2>
-                <p className="text-xs text-bark-700">
-                  Evaluated{' '}
-                  <span className="font-mono font-semibold">
-                    {recommendResult.evaluated_combinations}
-                  </span>{' '}
-                  combinations ·{' '}
-                  <span className="font-mono font-semibold">
-                    {recommendResult.valid_combinations}
-                  </span>{' '}
-                  passed all constraints.
-                </p>
               </div>
               <button
                 type="button"
                 onClick={() => setActiveStep(2)}
-                className="rounded-xl border border-stone-200 bg-cream-50 px-3.5 py-2 text-xs font-semibold text-bark-800 hover:bg-cream-200"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.04] hover:bg-white/[0.08] px-4 py-2 text-xs font-semibold text-zinc-200"
               >
-                Adjust Requirements
+                <ArrowLeft className="h-3.5 w-3.5" /> Edit Constraints
               </button>
             </div>
 
             {splitBanner && (
-              <motion.div
-                initial={{ opacity: 0, y: -8 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="flex items-start gap-2.5 rounded-2xl border border-forest-600/30 bg-forest-50 p-4 text-xs text-forest-900 shadow-sm"
-              >
-                <Split className="mt-0.5 h-4 w-4 shrink-0 text-forest-700" />
-                <div>
-                  <p className="font-bold">
-                    Smart Split Delivery Active: Batch 1 ({splitBanner.on_time_qty} hampers in{' '}
-                    {splitBanner.on_time_days} working days ON TIME) + Batch 2 (
-                    {splitBanner.remaining_qty} hampers in {splitBanner.remaining_days} working days)
-                  </p>
-                  <p className="mt-0.5 text-forest-800">
-                    Strategic options below are recalculated for your on-time Batch 1 of{' '}
-                    {splitBanner.on_time_qty} units.
-                  </p>
+              <div className="rounded-2xl border border-emerald-400/40 bg-emerald-500/10 p-4 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <Split className="h-5 w-5 text-emerald-300 shrink-0" />
+                  <div className="text-xs">
+                    <p className="font-bold text-emerald-200">
+                      Smart Split Delivery Active: {splitBanner.total_requested_qty} Total Units
+                    </p>
+                    <p className="text-zinc-300">
+                      Batch 1: <strong>{splitBanner.on_time_qty} hampers</strong> in{' '}
+                      {splitBanner.on_time_days} working days (ON TIME) · Batch 2:{' '}
+                      <strong>{splitBanner.remaining_qty} hampers</strong> scheduled in{' '}
+                      {splitBanner.remaining_days} working days
+                    </p>
+                  </div>
                 </div>
-              </motion.div>
+                <span className="font-mono text-xs font-bold text-champagne-300 bg-black/40 border border-champagne-400/30 px-3 py-1 rounded-full">
+                  Freight recalculated per batch
+                </span>
+              </div>
             )}
 
-            {recommendResult.options.length > 0 ? (
-              <StaggerGrid className="grid gap-5 lg:grid-cols-3">
+            {/* Failure & Burn/Wipe Split-Delivery Transformer */}
+            {(!recommendResult.options || recommendResult.options.length === 0) && (
+              <div className="rounded-3xl border border-rose-500/35 bg-gradient-to-br from-[#1B1012] via-[#0F1311] to-[#0A120E] p-6 sm:p-8 space-y-6 shadow-obsidian">
+                <div className="flex items-start gap-3">
+                  <AlertTriangle className="h-6 w-6 text-rose-400 shrink-0 mt-0.5" />
+                  <div className="space-y-1">
+                    <h3 className="text-lg font-bold text-white">
+                      Hard Constraint Conflict
+                    </h3>
+                    <p className="text-sm text-rose-200/90">
+                      {recommendResult.failure_summary ||
+                        'No 2–4 item combination satisfies every constraint simultaneously.'}
+                    </p>
+                  </div>
+                </div>
+
+                {recommendResult.split_suggestions?.split_recommended && (
+                  <div className="rounded-2xl border border-emerald-400/35 bg-black/40 p-5 space-y-5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <span className="text-[10px] font-mono uppercase tracking-wider text-emerald-400">
+                          Smart Split-Delivery Solver
+                        </span>
+                        <h4 className="text-base font-bold text-white">
+                          Deliver {recommendResult.split_suggestions.on_time_qty} Hampers On Time ({recommendResult.split_suggestions.on_time_days} Working Days) + {recommendResult.split_suggestions.remaining_qty} in Batch 2
+                        </h4>
+                      </div>
+                      <span className="font-mono text-xs text-champagne-300">
+                        Deadline: {reqs.deadline_days} working days
+                      </span>
+                    </div>
+
+                    {/* Gantt Burn/Wipe Visual Bars */}
+                    <div className="space-y-3">
+                      <AnimatePresence mode="wait">
+                        {!splitAnimActive ? (
+                          <motion.div
+                            key="single-bar"
+                            initial={{ opacity: 0.7 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0, scaleX: 0.92 }}
+                            className="space-y-2"
+                          >
+                            <div className="flex justify-between text-[11px] font-mono text-rose-300">
+                              <span>Single Shipment ({reqs.quantity} units)</span>
+                              <span>Exceeds {reqs.deadline_days}d deadline</span>
+                            </div>
+                            <div className="h-5 w-full rounded-full bg-rose-500/20 border border-rose-400/40 overflow-hidden p-0.5">
+                              <div className="h-full w-full rounded-full bg-gradient-to-r from-rose-500/80 to-amber-500/80" />
+                            </div>
+                          </motion.div>
+                        ) : (
+                          <motion.div
+                            key="split-bars"
+                            initial={{ opacity: 0, y: 8 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            className="grid grid-cols-1 sm:grid-cols-12 gap-3"
+                          >
+                            <div className="sm:col-span-8 space-y-1">
+                              <div className="flex justify-between text-[11px] font-mono text-emerald-300">
+                                <span>
+                                  Batch 1: {recommendResult.split_suggestions.on_time_qty} units
+                                </span>
+                                <span>
+                                  {recommendResult.split_suggestions.on_time_days}d ON TIME
+                                </span>
+                              </div>
+                              <div className="h-5 rounded-full bg-emerald-500/20 border border-emerald-400/50 p-0.5">
+                                <div className="h-full w-full rounded-full bg-emerald-400" />
+                              </div>
+                            </div>
+                            <div className="sm:col-span-4 space-y-1">
+                              <div className="flex justify-between text-[11px] font-mono text-champagne-300">
+                                <span>
+                                  Batch 2: {recommendResult.split_suggestions.remaining_qty} units
+                                </span>
+                                <span>
+                                  {recommendResult.split_suggestions.remaining_days}d
+                                </span>
+                              </div>
+                              <div className="h-5 rounded-full bg-champagne-500/20 border border-champagne-400/50 p-0.5">
+                                <div className="h-full w-full rounded-full bg-champagne-400" />
+                              </div>
+                            </div>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs pt-1">
+                        <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
+                          <span className="text-zinc-400 block">Batch 1 Total (incl. Freight)</span>
+                          <span className="font-mono font-bold text-white text-sm">
+                            ₹{formatRupees(recommendResult.split_suggestions.batch1_pricing?.grand_total_paise)}
+                          </span>
+                        </div>
+                        <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
+                          <span className="text-zinc-400 block">Batch 2 Total (incl. Freight)</span>
+                          <span className="font-mono font-bold text-white text-sm">
+                            ₹{formatRupees(recommendResult.split_suggestions.batch2_pricing?.grand_total_paise)}
+                          </span>
+                        </div>
+                        <div className="rounded-xl border border-emerald-400/30 bg-emerald-500/10 p-3">
+                          <span className="text-emerald-300 block">Combined Split Total</span>
+                          <span className="font-mono font-bold text-emerald-200 text-sm">
+                            ₹{formatRupees(recommendResult.split_suggestions.combined_total_paise)}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <MagneticButton
+                      type="button"
+                      onClick={handleAcceptSplitDelivery}
+                      className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-400 text-obsidian-950 font-bold px-5 py-3 text-sm shadow-emeraldGlow"
+                    >
+                      <Split className="h-4 w-4" />
+                      <span>
+                        Accept Smart Split ({recommendResult.split_suggestions.on_time_qty} on time +{' '}
+                        {recommendResult.split_suggestions.remaining_qty} Batch 2)
+                      </span>
+                      <ArrowRight className="h-4 w-4" />
+                    </MagneticButton>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* 3 Strategic Cards */}
+            {recommendResult.options?.length > 0 && (
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 {recommendResult.options.map((opt) => {
                   const theme = OPTION_THEMES[opt.option_type] || OPTION_THEMES.lowest_cost;
-                  const maxBudgetPaise = reqs.max_budget_rupees
+                  const isExpanded = Boolean(expandedPriceCards[opt.option_type]);
+                  const budgetPaise = reqs.max_budget_rupees
                     ? Number(reqs.max_budget_rupees) * 100
-                    : null;
-                  const budgetPct = maxBudgetPaise
-                    ? Math.min(100, Math.round((opt.pricing.final_unit_paise / maxBudgetPaise) * 100))
-                    : 100;
+                    : opt.pricing.final_unit_paise;
+                  const utilPct = Math.min(
+                    100,
+                    Math.round((opt.pricing.final_unit_paise / Math.max(1, budgetPaise)) * 100)
+                  );
 
-                  return (
-                    <TiltCard
-                      key={opt.option_type}
-                      className={`relative flex flex-col justify-between overflow-hidden rounded-2xl border-2 ${theme.border} bg-white p-5 shadow-heirloom`}
+                  const cardBody = (
+                    <SpotlightCard
+                      className={`h-full rounded-2xl border ${theme.accentBorder} bg-[#0B120F]/95 p-5 flex flex-col justify-between gap-4`}
                     >
-                      {/* Top Strategic Ribbon */}
-                      <div className="-mx-5 -mt-5 mb-4 flex items-center justify-between border-b border-stone-200 bg-cream-50 px-5 py-2.5 text-[11px] font-bold uppercase tracking-wider">
-                        <span className={`rounded-full px-2.5 py-0.5 text-[10px] ${theme.ribbonBg}`}>
-                          {theme.ribbon}
-                        </span>
-                        <span className="inline-flex items-center gap-1 font-mono text-xs text-bark-800">
-                          <Clock className="h-3.5 w-3.5 text-terracotta-600" />
-                          {opt.delivery.total_working_days}d
-                        </span>
-                      </div>
-
-                      <div>
-                        <h3 className="font-display text-lg font-extrabold text-bark-900">
-                          {opt.title}
-                        </h3>
-                        <p className="text-[11px] text-bark-700">{opt.audience}</p>
-
-                        {/* Price & Grand Total */}
-                        <div className="mt-3 flex items-baseline justify-between border-b border-stone-200 pb-3">
-                          <div>
-                            <AnimatedNumber
-                              value={opt.pricing.final_unit_paise / 100}
-                              format={formatRupeesCompact}
-                              className="font-mono text-2xl font-extrabold text-terracotta-600"
-                            />
-                            <span className="ml-1 text-xs text-bark-700">/ hamper</span>
-                          </div>
-                          <div className="text-right font-mono text-[11px] text-bark-700">
-                            <div>Pre-tax: {formatINR(opt.pricing.pre_tax_unit_paise)}</div>
-                            <div className="font-bold text-bark-900">
-                              Total: {formatINR(opt.pricing.grand_total_paise)}
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* Expandable Price Breakdown Drawer */}
-                        <div className="mt-2">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setExpandedBreakdownType((prev) =>
-                                prev === opt.option_type ? null : opt.option_type
-                              )
-                            }
-                            className="inline-flex items-center gap-1 text-[11px] font-bold text-forest-800 hover:underline"
+                      <div className="space-y-4">
+                        {/* Ribbon Header */}
+                        <div className="flex items-center justify-between gap-2">
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${theme.badgeClass}`}
                           >
-                            <ChevronDown
-                              className={`h-3.5 w-3.5 transition-transform ${
-                                expandedBreakdownType === opt.option_type ? 'rotate-180' : ''
-                              }`}
-                            />
-                            {expandedBreakdownType === opt.option_type
-                              ? 'Hide Price Breakdown'
-                              : 'Inspect Exact Price Breakdown'}
-                          </button>
-
-                          <AnimatePresence>
-                            {expandedBreakdownType === opt.option_type && (
-                              <motion.div
-                                initial={{ height: 0, opacity: 0 }}
-                                animate={{ height: 'auto', opacity: 1 }}
-                                exit={{ height: 0, opacity: 0 }}
-                                className="overflow-hidden"
-                              >
-                                <div className="mt-2 space-y-1 rounded-xl bg-cream-50 p-2.5 font-mono text-[10px] text-bark-800 ring-1 ring-stone-200">
-                                  <div className="flex justify-between">
-                                    <span>Items Subtotal</span>
-                                    <span>{formatINR(opt.pricing.items_subtotal_paise)}</span>
-                                  </div>
-                                  <div className="flex justify-between">
-                                    <span>Packaging + Branding</span>
-                                    <span>
-                                      {formatINR(
-                                        (opt.pricing.packaging_paise || 0) +
-                                          (opt.pricing.branding_per_unit_paise || 0)
-                                      )}
-                                    </span>
-                                  </div>
-                                  <div className="flex justify-between">
-                                    <span>Freight + Setup / unit</span>
-                                    <span>{formatINR(opt.pricing.allocated_one_time_paise)}</span>
-                                  </div>
-                                  <div className="flex justify-between border-t border-stone-200 pt-1 font-bold text-terracotta-700">
-                                    <span>{opt.pricing.tax_split.type} ({opt.pricing.max_gst_rate}%)</span>
-                                    <span>{formatINR(opt.pricing.active_gst_paise)}</span>
-                                  </div>
-                                </div>
-                              </motion.div>
-                            )}
-                          </AnimatePresence>
+                            <Crown className="h-3 w-3" /> {theme.ribbon}
+                          </span>
+                          <span className="inline-flex items-center gap-1 font-mono text-[11px] text-emerald-300">
+                            <Clock className="h-3 w-3" /> {opt.delivery.total_working_days}d
+                          </span>
                         </div>
 
-                        {/* Segmented Delivery Bar */}
-                        <div className="mt-3">
-                          <TimelineSegmentBar
-                            delivery={opt.delivery}
-                            deadlineDays={reqs.deadline_days ? Number(reqs.deadline_days) : null}
-                          />
-                        </div>
-
-                        {/* Budget Utilization Progress Bar */}
-                        {maxBudgetPaise && (
-                          <div className="mt-3">
-                            <div className="flex justify-between text-[10px] font-semibold text-bark-700">
-                              <span>Budget Utilization</span>
-                              <span className="font-mono text-emerald-800">{budgetPct}% of cap</span>
-                            </div>
-                            <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-cream-200">
-                              <motion.div
-                                initial={{ width: 0 }}
-                                animate={{ width: `${budgetPct}%` }}
-                                transition={{ duration: 0.6, ease: 'easeOut' }}
-                                className="h-full rounded-full bg-emerald-600"
-                              />
-                            </div>
+                        <div>
+                          <h3 className="font-display text-lg font-bold text-white">
+                            {theme.title}
+                          </h3>
+                          <div className="mt-1.5 flex items-baseline gap-2">
+                            <span className="font-mono text-3xl font-bold text-white">
+                              ₹<AnimatedNumber value={opt.pricing.final_unit_paise / 100} format={(v) => v.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} />
+                            </span>
+                            <span className="text-xs text-zinc-400">/ hamper incl. GST</span>
                           </div>
-                        )}
-
-                        {/* ESG & GST Counters */}
-                        <div className="mt-3 flex flex-wrap gap-1.5 text-[11px]">
-                          <span className="rounded-md bg-amber-50 px-2 py-0.5 font-mono font-semibold text-amber-900 ring-1 ring-amber-600/20">
-                            {opt.pricing.tax_split.type} ({opt.pricing.max_gst_rate}%)
-                          </span>
-                          <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 font-medium text-emerald-900">
-                            <Leaf className="h-3 w-3" />
-                            Est.{' '}
-                            <AnimatedNumber
-                              value={opt.impact.total_plastic_avoided_kg}
-                              format={(v) => v.toFixed(1)}
-                            />{' '}
-                            kg plastic
-                          </span>
-                          <span className="inline-flex items-center gap-1 rounded-md bg-forest-50 px-2 py-0.5 font-medium text-forest-800">
-                            <Award className="h-3 w-3" />
-                            Est.{' '}
-                            <AnimatedNumber
-                              value={opt.impact.total_artisan_hours}
-                              format={(v) => Math.round(v).toLocaleString('en-IN')}
-                            />{' '}
-                            hrs
-                          </span>
+                          <p className="font-mono text-[11px] text-zinc-400 mt-0.5">
+                            Pre-tax: ₹{formatRupees(opt.pricing.pre_tax_unit_paise)} ·{' '}
+                            {opt.pricing.tax_split?.type} ({opt.pricing.bundled_gst_rate}%)
+                          </p>
                         </div>
 
-                        {opt.pricing.tax_optimization?.has_mixed_gst_trap && (
-                          <div className="mt-2.5 rounded-lg border border-amber-500/35 bg-amber-50 px-2.5 py-1.5 text-[11px] font-medium text-amber-950">
-                            Tax-Smart Alert: Itemised HSN saves{' '}
-                            <strong className="font-mono">
-                              {formatINR(opt.pricing.tax_optimization.total_tax_savings_paise)}
-                            </strong>
+                        {/* Budget Utilization Gauge */}
+                        <div className="space-y-1">
+                          <div className="flex justify-between text-[10px] font-mono text-zinc-400">
+                            <span>Budget Fit</span>
+                            <span>{utilPct}% of cap</span>
                           </div>
-                        )}
-
-                        <p className="mt-3 text-xs leading-relaxed text-bark-800">{opt.rationale}</p>
-
-                        {/* Mini ProductArtwork Items */}
-                        <div className="mt-3 space-y-2">
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-bark-700">
-                            Included Artisan Items ({opt.items.length})
-                          </span>
-                          {opt.items.map((item) => (
+                          <div className="h-1.5 w-full rounded-full bg-white/10 overflow-hidden">
                             <div
-                              key={item.product_id}
-                              className="flex items-center gap-2.5 rounded-xl border border-stone-200/80 bg-cream-50/70 p-2 text-xs"
-                            >
-                              <ProductArtwork
-                                category={item.category}
-                                mockupSurface={item.mockup_surface}
-                                name={item.name}
-                                imageUrl={item.image_url}
-                                size="sm"
-                                className="shrink-0"
-                              />
-                              <div className="min-w-0 flex-1">
-                                <div className="truncate font-bold text-bark-900">{item.name}</div>
-                                <div className="truncate text-[10px] text-bark-700">
-                                  {item.artisan_group} · GST {item.gst_rate}%
+                              className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-champagne-400"
+                              style={{ width: `${utilPct}%` }}
+                            />
+                          </div>
+                        </div>
+
+                        {/* ESG Impact Pills */}
+                        <div className="grid grid-cols-2 gap-2 text-[11px]">
+                          <div className="rounded-xl border border-white/10 bg-white/[0.03] px-2.5 py-2">
+                            <span className="text-zinc-400 block text-[10px]">Est. Plastic Avoided</span>
+                            <span className="font-mono font-bold text-emerald-300">
+                              {opt.impact.estimated_plastic_avoided_kg} kg
+                            </span>
+                          </div>
+                          <div className="rounded-xl border border-white/10 bg-white/[0.03] px-2.5 py-2">
+                            <span className="text-zinc-400 block text-[10px]">Est. Artisan Hours</span>
+                            <span className="font-mono font-bold text-champagne-300">
+                              {opt.impact.estimated_artisan_hours} hrs
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Included Items Mini-List with Active Slab Prices */}
+                        <div className="space-y-2">
+                          <p className="text-[10px] font-mono uppercase tracking-wider text-zinc-400">
+                            {opt.items.length} Handcrafted Items
+                          </p>
+                          {opt.items.map((item) => {
+                            const breakdownRow = opt.pricing?.item_breakdown?.find(
+                              (b) => String(b.product_id) === String(item.product_id)
+                            );
+                            const activeUnit = breakdownRow?.unit_price_paise ?? item.price_paise;
+                            const discounted = activeUnit < item.price_paise;
+                            return (
+                              <div
+                                key={item.product_id}
+                                className="flex items-center gap-2.5 rounded-xl border border-white/10 bg-black/40 p-2"
+                              >
+                                <div className="h-10 w-10 rounded-lg overflow-hidden shrink-0 border border-white/10">
+                                  <ProductArtwork product={item} compact />
+                                </div>
+                                <div className="flex-1 min-w-0">
+                                  <p className="text-xs font-semibold text-zinc-100 truncate">
+                                    {item.name}
+                                  </p>
+                                  <p className="text-[10px] text-zinc-400 truncate">
+                                    {item.artisan_group} · {item.gst_rate}% GST
+                                  </p>
+                                </div>
+                                <div className="text-right shrink-0 font-mono">
+                                  <span className="text-xs font-bold text-white block">
+                                    ₹{formatINRWhole(activeUnit)}
+                                  </span>
+                                  {discounted && (
+                                    <span className="text-[10px] text-zinc-500 line-through">
+                                      ₹{formatINRWhole(item.price_paise)}
+                                    </span>
+                                  )}
                                 </div>
                               </div>
-                              <div className="shrink-0 text-right font-mono text-xs font-bold text-terracotta-700">
-                                {item.unit_price_paise != null &&
-                                item.unit_price_paise < item.price_paise ? (
-                                  <>
-                                    <span className="mr-1 text-[10px] font-normal text-bark-700 line-through">
-                                      {formatINR(item.price_paise)}
-                                    </span>
-                                    <span>{formatINR(item.unit_price_paise)}</span>
-                                  </>
-                                ) : (
-                                  <span>{formatINR(item.unit_price_paise ?? item.price_paise)}</span>
-                                )}
-                              </div>
-                            </div>
-                          ))}
+                            );
+                          })}
                         </div>
+
+                        <TimelineSegmentBar
+                          delivery={opt.delivery}
+                          deadlineDays={reqs.deadline_days ? Number(reqs.deadline_days) : null}
+                        />
+
+                        {/* Expandable Breakdown Drawer */}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedPriceCards((prev) => ({
+                              ...prev,
+                              [opt.option_type]: !isExpanded,
+                            }))
+                          }
+                          className="w-full flex items-center justify-between text-[11px] text-zinc-400 hover:text-zinc-200 pt-1"
+                        >
+                          <span>Inspect Full Paise Math</span>
+                          {isExpanded ? (
+                            <ChevronUp className="h-3.5 w-3.5" />
+                          ) : (
+                            <ChevronDown className="h-3.5 w-3.5" />
+                          )}
+                        </button>
+
+                        {isExpanded && (
+                          <div className="rounded-xl bg-black/50 border border-white/10 p-3 space-y-1 text-[11px] font-mono text-zinc-300">
+                            <div className="flex justify-between">
+                              <span>Items Subtotal</span>
+                              <span>₹{formatRupees(opt.pricing.items_subtotal_paise)}</span>
+                            </div>
+                            <div className="flex justify-between">
+                              <span>Packaging + Branding/u</span>
+                              <span>
+                                ₹
+                                {formatRupees(
+                                  (opt.pricing.packaging_paise || 0) +
+                                    (opt.pricing.branding_per_unit_paise || 0)
+                                )}
+                              </span>
+                            </div>
+                            <div className="flex justify-between">
+                              <span>Amortized Setup + Freight</span>
+                              <span>₹{formatRupees(opt.pricing.allocated_fixed_per_unit_paise)}</span>
+                            </div>
+                            <div className="flex justify-between text-emerald-300 border-t border-white/10 pt-1">
+                              <span>Grand Order Total ({reqs.quantity}u)</span>
+                              <span>₹{formatRupees(opt.pricing.grand_total_paise)}</span>
+                            </div>
+                          </div>
+                        )}
                       </div>
 
                       <MagneticButton
                         type="button"
                         onClick={() => handleSelectOption(opt)}
-                        className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-forest-800 px-4 py-2.5 text-sm font-bold text-cream-50 shadow-sm hover:bg-forest-900"
+                        className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-400 hover:from-emerald-400 hover:to-emerald-300 text-obsidian-950 font-bold py-2.5 text-xs shadow-emeraldGlow"
                       >
-                        Customize &amp; Build Quote
-                        <ArrowRight className="h-4 w-4" />
+                        <span>Customize &amp; Build Quote</span>
+                        <ArrowRight className="h-3.5 w-3.5" />
                       </MagneticButton>
-                    </TiltCard>
+                    </SpotlightCard>
+                  );
+
+                  return theme.glowRing ? (
+                    <div key={opt.option_type} className="conic-beam rounded-2xl p-[1.5px]">
+                      {cardBody}
+                    </div>
+                  ) : (
+                    <div key={opt.option_type}>{cardBody}</div>
                   );
                 })}
-              </StaggerGrid>
-            ) : (
-              /* Visual Timeline Split Transformer when deadline fails */
-              <div className="space-y-4">
-                <div className="rounded-2xl border border-terracotta-500/40 bg-terracotta-50 p-5">
-                  <div className="flex items-start gap-3">
-                    <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-terracotta-600" />
-                    <div>
-                      <h3 className="text-base font-bold text-bark-900">
-                        Single-Shipment Bottleneck Analysis
-                      </h3>
-                      <p className="mt-1 text-sm text-bark-800">{recommendResult.failure_summary}</p>
-                      {recommendResult.recovery_suggestions?.minimum_budget_paise && (
-                        <p className="mt-2 font-mono text-xs font-semibold text-terracotta-700">
-                          Minimum budget needed for on-time delivery:{' '}
-                          {formatINR(recommendResult.recovery_suggestions.minimum_budget_paise)}/unit
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                {recommendResult.split_suggestions?.split_recommended && (
-                  <div className="rounded-2xl border border-forest-600/30 bg-white p-6 shadow-md">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-forest-800 px-3 py-1 text-xs font-bold text-cream-50">
-                        <Split className="h-3.5 w-3.5 text-terracotta-400" />
-                        Visual Timeline Split Transformer
-                      </span>
-                      <span className="font-mono text-xs font-semibold text-bark-700">
-                        Target Deadline: {reqs.deadline_days} working days
-                      </span>
-                    </div>
-
-                    {/* Visual Timeline Comparison Bars */}
-                    <div className="mt-4 space-y-3 rounded-xl bg-cream-50 p-4">
-                      <div>
-                        <div className="flex justify-between text-xs font-semibold">
-                          <span className="text-terracotta-700">
-                            Original Single Shipment ({reqs.quantity} units)
-                          </span>
-                          <span className="font-mono text-terracotta-700">
-                            {recommendResult.split_suggestions.full_delivery?.total_working_days}{' '}
-                            working days (Misses {reqs.deadline_days}d target)
-                          </span>
-                        </div>
-                        <div className="mt-1.5 h-3 w-full overflow-hidden rounded-full bg-stone-200">
-                          <motion.div
-                            initial={{ width: 0 }}
-                            animate={{ width: splitAnimating ? '68%' : '100%' }}
-                            transition={{ duration: 0.45 }}
-                            className="h-full rounded-full bg-gradient-to-r from-terracotta-500 to-rose-600"
-                          />
-                        </div>
-                      </div>
-
-                      <div className="grid gap-3 pt-1 sm:grid-cols-2">
-                        <div>
-                          <div className="flex justify-between text-xs font-bold text-emerald-900">
-                            <span>
-                              Batch 1: {recommendResult.split_suggestions.on_time_qty} units
-                            </span>
-                            <span className="font-mono">
-                              {recommendResult.split_suggestions.on_time_days}d · ON TIME
-                            </span>
-                          </div>
-                          <div className="mt-1 h-3 w-full overflow-hidden rounded-full bg-emerald-100">
-                            <motion.div
-                              initial={{ width: 0 }}
-                              animate={{ width: '100%' }}
-                              transition={{ duration: 0.6, delay: 0.1 }}
-                              className="h-full rounded-full bg-emerald-600"
-                            />
-                          </div>
-                        </div>
-
-                        <div>
-                          <div className="flex justify-between text-xs font-bold text-amber-900">
-                            <span>
-                              Batch 2: {recommendResult.split_suggestions.remaining_qty} units
-                            </span>
-                            <span className="font-mono">
-                              {recommendResult.split_suggestions.remaining_days}d (Follow-up)
-                            </span>
-                          </div>
-                          <div className="mt-1 h-3 w-full overflow-hidden rounded-full bg-amber-100">
-                            <motion.div
-                              initial={{ width: 0 }}
-                              animate={{ width: '55%' }}
-                              transition={{ duration: 0.6, delay: 0.2 }}
-                              className="h-full rounded-full bg-amber-500"
-                            />
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="mt-4 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                      <div className="space-y-1">
-                        <p className="text-xs font-medium text-bark-800">
-                          {recommendResult.split_suggestions.proposal_text}
-                        </p>
-                        <div className="flex flex-wrap gap-3 font-mono text-xs font-bold text-forest-800">
-                          <span>
-                            Batch 1:{' '}
-                            {formatINR(
-                              recommendResult.split_suggestions.batch1_pricing.grand_total_paise
-                            )}
-                          </span>
-                          <span>
-                            Batch 2:{' '}
-                            {formatINR(
-                              recommendResult.split_suggestions.batch2_pricing.grand_total_paise
-                            )}
-                          </span>
-                          <span>
-                            Combined:{' '}
-                            {formatINR(recommendResult.split_suggestions.combined_total_paise)}
-                          </span>
-                        </div>
-                      </div>
-
-                      <motion.button
-                        type="button"
-                        whileHover={{ scale: 1.02 }}
-                        whileTap={{ scale: 0.98 }}
-                        onClick={handleAcceptSplitDelivery}
-                        disabled={recommending || splitAnimating}
-                        className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-terracotta-600 px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-terracotta-700"
-                      >
-                        <CheckCircle2 className="h-4 w-4" />
-                        Accept Smart Split ({recommendResult.split_suggestions.on_time_qty} On-Time)
-                      </motion.button>
-                    </div>
-                  </div>
-                )}
               </div>
             )}
-          </section>
+          </div>
         )}
 
-        {/* STEP 4: SPLIT-SCREEN CUSTOMIZER + STICKY STUDIO RECEIPT & CANVAS */}
+        {/* STEP 4: AMAZON BUY-BOX SPLIT CONFIGURATOR + LIVE CANVAS MOCKUP */}
         {activeStep === 4 && (
-          <section className="grid gap-6 lg:grid-cols-12">
-            {/* Left 7 columns: Customizer, NL Swap & Compliance */}
-            <div className="space-y-5 lg:col-span-7">
-              <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <span className="text-xs font-bold uppercase tracking-wider text-terracotta-600">
-                      Step 4 · Interactive Hamper Customizer
-                    </span>
-                    <h2 className="text-xl font-extrabold text-bark-900">
-                      Swap items, optimize GST &amp; preview branding
-                    </h2>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setActiveStep(3)}
-                    className="rounded-xl border border-stone-200 bg-cream-50 px-3 py-1.5 text-xs font-semibold text-bark-800 hover:bg-cream-200"
+          <div className="space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <span className="text-[11px] font-mono uppercase tracking-wider text-emerald-400">
+                  Step 4 · Custom Hamper Builder &amp; Co-Branding Studio
+                </span>
+                <h2 className="font-display text-2xl sm:text-3xl font-bold text-white">
+                  Fine-Tune Items, Tax &amp; Logo Proof
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveStep(recommendResult ? 3 : 2)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.04] hover:bg-white/[0.08] px-4 py-2 text-xs font-semibold text-zinc-200"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" /> Back to Options
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+              {/* LEFT COLUMN (7 Cols): Tray + Swap + Tax Alerts + Multi-Tier */}
+              <div className="lg:col-span-7 space-y-5">
+                {/* 8-Slot Glowing Hamper Tray */}
+                <TraySlotMeter
+                  items={builderItems}
+                  maxSlots={settings?.box_max_size_units || 8}
+                  maxItems={settings?.box_max_items || 4}
+                />
+
+                {/* Conic-Beam Natural Language Swap Bar */}
+                <div className="conic-beam rounded-2xl p-[1.5px]">
+                  <form
+                    onSubmit={handleNaturalLanguageEdit}
+                    className="rounded-[14px] bg-[#09110D] p-3.5 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5"
                   >
-                    ← Back to Options
-                  </button>
-                </div>
-
-                <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                  <div>
-                    <label className="block text-xs font-semibold text-bark-800">Client Name</label>
-                    <input
-                      type="text"
-                      value={clientNameInput}
-                      onChange={(e) => setClientNameInput(e.target.value)}
-                      className="mt-1 w-full rounded-xl border border-stone-200 bg-cream-50/40 px-3 py-2 text-sm text-bark-900 focus:border-forest-600 focus:outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-bark-800">
-                      Order Quantity (Hampers)
-                    </label>
-                    <input
-                      type="number"
-                      min={1}
-                      value={reqs.quantity}
-                      onChange={(e) => handleQuantityChangeInBuilder(e.target.value)}
-                      className="mt-1 w-full rounded-xl border border-stone-200 bg-cream-50/40 px-3 py-2 font-mono text-sm text-bark-900 focus:border-forest-600 focus:outline-none"
-                    />
-                  </div>
-                </div>
-
-                {/* Natural-Language Edit Bar with Loading Shimmer */}
-                <form onSubmit={handleNaturalLanguageEdit} className="mt-4">
-                  <label className="flex items-center gap-1.5 text-xs font-semibold text-bark-800">
-                    <MessageSquareText className="h-3.5 w-3.5 text-terracotta-600" />
-                    Natural-Language Hamper Swap
-                  </label>
-                  <div className="relative mt-1.5 flex gap-2 overflow-hidden rounded-xl">
-                    {nlApplying && (
-                      <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
-                        <div className="animate-scan-beam h-full w-1/3 bg-gradient-to-r from-transparent via-terracotta-400/20 to-transparent" />
-                      </div>
-                    )}
-                    <input
-                      type="text"
-                      value={nlInstruction}
-                      onChange={(e) => setNlInstruction(e.target.value)}
-                      placeholder='e.g. "swap the journal for something under ₹300" or "swap the 18% item for 5% GST"'
-                      className="flex-1 rounded-xl border border-stone-200 bg-cream-50/40 px-3 py-2 text-xs text-bark-900 placeholder:text-bark-700/55 focus:border-forest-600 focus:outline-none"
-                    />
-                    <button
-                      type="submit"
-                      disabled={nlApplying || !nlInstruction.trim()}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-terracotta-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-terracotta-700 disabled:opacity-50"
-                    >
-                      {nlApplying ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <RefreshCw className="h-3.5 w-3.5" />
-                      )}
-                      Apply Swap
-                    </button>
-                  </div>
-                  {nlFeedback && (
-                    <p className="mt-1.5 text-xs font-semibold text-forest-700">{nlFeedback}</p>
-                  )}
-                  {nlError && (
-                    <p className="mt-1.5 text-xs font-semibold text-terracotta-600">{nlError}</p>
-                  )}
-                </form>
-
-                {/* Animated 8-Slot Hamper Tray + Item List */}
-                <div className="mt-4 space-y-3">
-                  <TraySlotMeter
-                    items={builderCheck?.items || []}
-                    maxSlots={settings?.box_max_size_units || 8}
-                    maxItems={settings?.box_max_items || 4}
-                  />
-                  {checkingBuilder && (
-                    <div className="flex justify-end text-xs font-semibold text-terracotta-600">
-                      <span className="inline-flex items-center gap-1">
-                        <Loader2 className="h-3 w-3 animate-spin" /> Recalculating...
-                      </span>
+                    <div className="flex-1 flex items-center gap-2.5">
+                      <Wand2 className="h-4 w-4 text-emerald-400 shrink-0" />
+                      <input
+                        type="text"
+                        value={nlInstruction}
+                        onChange={(e) => setNlInstruction(e.target.value)}
+                        placeholder='AI Swap e.g. "swap the journal for something under ₹300"'
+                        className="w-full bg-transparent text-xs sm:text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none"
+                      />
                     </div>
-                  )}
+                    <MagneticButton
+                      type="submit"
+                      disabled={nlRunning}
+                      className="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-obsidian-950 font-bold px-4 py-2 text-xs shrink-0"
+                    >
+                      {nlRunning ? 'Swapping...' : 'Apply AI Swap'}
+                    </MagneticButton>
+                  </form>
+                </div>
 
-                  <AnimatePresence initial={false}>
-                    {(builderCheck?.items || []).map((item) => {
-                      const breakdownMatch = builderCheck?.pricing?.item_breakdown?.find(
-                        (b) => String(b.product_id) === String(item._id)
-                      );
-                      const activeUnitPricePaise =
-                        breakdownMatch?.unit_price_paise ?? item.price_paise;
-                      const hasSlabDiscount = activeUnitPricePaise < item.price_paise;
-                      return (
-                      <motion.div
-                        key={item._id}
-                        layout
-                        initial={{ opacity: 0, y: 10 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, x: -20 }}
-                        transition={{ duration: 0.22 }}
-                        className="flex items-center justify-between gap-3 rounded-xl border border-stone-200 bg-cream-50/60 px-3 py-2.5 text-xs"
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <ProductArtwork
-                            category={item.category}
-                            mockupSurface={item.mockup_surface}
-                            name={item.name}
-                            imageUrl={item.image_url}
-                            size="sm"
-                            className="shrink-0"
-                          />
-                          <div className="min-w-0">
-                            <div className="truncate font-bold text-bark-900">{item.name}</div>
-                            <div className="text-[11px] text-bark-700">
-                              {item.artisan_group} · GST {item.gst_rate}% · HSN{' '}
-                              <span className="font-mono">{item.hsn}</span> · {item.size_units}u
-                              {hasSlabDiscount && (
-                                <span className="ml-1.5 font-semibold text-forest-700">
-                                  (Volume slab applied)
+                {nlFeedback && (
+                  <p className="text-xs text-emerald-300 flex items-center gap-1.5">
+                    <CheckCircle2 className="h-4 w-4 shrink-0" /> {nlFeedback}
+                  </p>
+                )}
+                {nlError && (
+                  <p className="text-xs text-rose-400 flex items-center gap-1.5">
+                    <AlertTriangle className="h-4 w-4 shrink-0" /> {nlError}
+                  </p>
+                )}
+
+                {/* Hamper Line Items */}
+                <div className="rounded-2xl border border-white/10 bg-[#0B120F]/90 p-5 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-sm font-bold text-white">
+                      Hamper Contents ({builderItems.length}/{settings?.box_max_items || 4} SKUs)
+                    </h3>
+                    <div className="flex items-center gap-2">
+                      <span className="text-[11px] text-zinc-400">Qty:</span>
+                      <input
+                        type="number"
+                        min={1}
+                        value={reqs.quantity}
+                        onChange={(e) => {
+                          const q = e.target.value;
+                          setReqs((prev) => ({ ...prev, quantity: q }));
+                          setSavedQuote(null);
+                          if (Number(q) > 0) runBuilderCheck(builderProductIds, q);
+                        }}
+                        className="w-24 rounded-lg border border-white/15 bg-black/50 px-2.5 py-1 text-xs font-mono text-white"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    <AnimatePresence>
+                      {builderItems.map((item) => {
+                        const activeSlabPrice =
+                          slabUnitPriceByProduct.get(String(item._id)) ?? item.price_paise;
+                        const hasDiscount = activeSlabPrice < item.price_paise;
+                        return (
+                          <motion.div
+                            key={item._id}
+                            layout
+                            initial={{ opacity: 0, y: 8 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, x: -16 }}
+                            className="flex items-center gap-3 rounded-xl border border-white/10 bg-black/40 p-3"
+                          >
+                            <div className="h-12 w-12 rounded-xl overflow-hidden shrink-0 border border-white/10">
+                              <ProductArtwork product={item} compact />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <p className="text-sm font-semibold text-white truncate">
+                                {item.name}
+                              </p>
+                              <p className="text-[11px] text-zinc-400 truncate">
+                                {item.artisan_group} · {item.gst_rate}% GST · {item.size_units} slot(s) · Stock {item.stock}
+                              </p>
+                            </div>
+                            <div className="text-right font-mono shrink-0">
+                              <span className="text-sm font-bold text-emerald-300 block">
+                                ₹{formatINRWhole(activeSlabPrice)}
+                              </span>
+                              {hasDiscount && (
+                                <span className="text-[10px] text-zinc-500 line-through">
+                                  ₹{formatINRWhole(item.price_paise)}
                                 </span>
                               )}
                             </div>
-                          </div>
-                        </div>
-                        <div className="flex shrink-0 items-center gap-3">
-                          <span className="font-mono font-bold text-terracotta-600">
-                            {hasSlabDiscount && (
-                              <span className="mr-1.5 text-[11px] font-normal text-bark-700 line-through">
-                                {formatINR(item.price_paise)}
-                              </span>
-                            )}
-                            {formatINR(activeUnitPricePaise)}
-                          </span>
-                          <button
-                            type="button"
-                            disabled={builderProductIds.length <= 1}
-                            onClick={() => handleRemoveBuilderItem(item._id)}
-                            title="Remove item"
-                            className="rounded-md p-1 text-bark-700 hover:bg-terracotta-50 hover:text-terracotta-600 disabled:opacity-35"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        </div>
-                      </motion.div>
-                      );
-                    })}
-                  </AnimatePresence>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveBuilderItem(item._id)}
+                              className="rounded-lg p-1.5 text-zinc-400 hover:text-rose-400 hover:bg-rose-500/10"
+                              title="Remove item"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </motion.div>
+                        );
+                      })}
+                    </AnimatePresence>
+                  </div>
 
-                  {builderProductIds.length < (settings?.box_max_items || 4) && (
-                    <div className="flex gap-2 pt-1">
+                  {/* Add Product Selector */}
+                  {builderItems.length < (settings?.box_max_items || 4) && (
+                    <div className="flex items-center gap-2 pt-2 border-t border-white/10">
                       <select
                         value={addProductId}
                         onChange={(e) => setAddProductId(e.target.value)}
-                        className="flex-1 rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs text-bark-900 focus:border-forest-600 focus:outline-none"
+                        className="flex-1 rounded-xl border border-white/15 bg-[#0B120F] px-3 py-2 text-xs text-zinc-100 focus:outline-none"
                       >
-                        <option value="">+ Add another artisan product from catalog...</option>
-                        {availableProductsToAdd.map((p) => (
-                          <option key={p._id} value={p._id}>
-                            {p.name} — {formatINR(p.price_paise)} (GST {p.gst_rate}%, {p.size_units}u)
-                          </option>
-                        ))}
+                        <option value="">+ Add handcrafted product to hamper...</option>
+                        {products
+                          .filter((p) => !builderProductIds.includes(p._id))
+                          .map((p) => (
+                            <option key={p._id} value={p._id}>
+                              {p.name} (₹{formatINRWhole(p.price_paise)} · {p.gst_rate}% GST · {p.size_units}u)
+                            </option>
+                          ))}
                       </select>
                       <button
                         type="button"
-                        disabled={!addProductId}
                         onClick={handleAddBuilderItem}
-                        className="inline-flex items-center gap-1 rounded-xl bg-forest-700 px-3.5 py-2 text-xs font-bold text-cream-50 hover:bg-forest-800 disabled:opacity-40"
+                        disabled={!addProductId}
+                        className="inline-flex items-center gap-1 rounded-xl border border-emerald-400/40 bg-emerald-500/20 hover:bg-emerald-500/30 px-3.5 py-2 text-xs font-semibold text-emerald-200 disabled:opacity-40"
                       >
-                        <Plus className="h-3.5 w-3.5" />
-                        Add
+                        <Plus className="h-3.5 w-3.5" /> Add
                       </button>
                     </div>
                   )}
                 </div>
 
-                {/* Live Constraint Status */}
-                {builderCheck && (
-                  <div
-                    className={`mt-4 rounded-xl border p-3 text-xs ${
-                      builderCheck.all_checks_passed
-                        ? 'border-emerald-600/30 bg-emerald-50 text-emerald-950'
-                        : 'border-terracotta-500/45 bg-terracotta-50 text-terracotta-950'
-                    }`}
-                  >
-                    {builderCheck.all_checks_passed ? (
-                      <div className="flex items-center gap-2 font-bold">
-                        <CheckCircle2 className="h-4 w-4 text-emerald-700" />
-                        All deterministic checks passed (Box Fit, Branding, Budget, Delivery).
-                      </div>
-                    ) : (
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-2 font-bold">
-                          <AlertTriangle className="h-4 w-4 text-terracotta-600" />
-                          Constraint Alert:
+                {/* Tax-Smart & Compliance Alerts */}
+                {builderCheck?.pricing && (
+                  <div className="space-y-3">
+                    {builderCheck.pricing.has_mixed_gst_trap && (
+                      <div className="rounded-2xl border border-amber-400/40 bg-amber-500/10 p-4 space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-200">
+                            <TrendingDown className="h-4 w-4" /> Tax-Smart Mixed-GST Alert
+                          </span>
+                          <span className="font-mono text-xs font-bold text-emerald-300">
+                            Save ₹{formatRupees(builderCheck.pricing.total_tax_savings_paise)} total
+                          </span>
                         </div>
-                        {builderCheck.failures.map((f, i) => (
-                          <p key={i} className="pl-6">
-                            • {f}
-                          </p>
-                        ))}
+                        <p className="text-xs text-amber-100/85 leading-relaxed">
+                          Mixing 5% and {builderCheck.pricing.bundled_gst_rate}% GST items taxes the entire hamper at {builderCheck.pricing.bundled_gst_rate}% in Bundled mode. Itemised HSN billing reduces GST by ₹{formatRupees(builderCheck.pricing.tax_savings_paise)}/hamper (subject to CA verification).
+                        </p>
+                      </div>
+                    )}
+
+                    {(builderCheck.pricing.compliance?.employee_perquisite_alert ||
+                      builderCheck.pricing.compliance?.client_tds_194r_alert) && (
+                      <div className="rounded-2xl border border-rose-400/40 bg-rose-500/10 p-4 flex items-start gap-2.5 text-xs text-rose-200">
+                        <ShieldAlert className="h-4 w-4 text-rose-300 shrink-0 mt-0.5" />
+                        <div>
+                          {builderCheck.pricing.compliance.employee_perquisite_alert && (
+                            <p>
+                              <strong>Employee Perquisite Alert:</strong> Unit value exceeds ₹5,000 threshold (Income Tax Rule 3(7)(iv)).
+                            </p>
+                          )}
+                          {builderCheck.pricing.compliance.client_tds_194r_alert && (
+                            <p>
+                              <strong>Client Section 194R TDS Alert:</strong> Benefit exceeds ₹20,000 annual client threshold.
+                            </p>
+                          )}
+                        </div>
                       </div>
                     )}
                   </div>
                 )}
-              </div>
 
-              {/* Multi-Tier Corporate Order Configurator */}
-              <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h3 className="flex items-center gap-2 text-sm font-extrabold text-bark-900">
-                      <Layers className="h-4 w-4 text-terracotta-600" />
-                      Multi-Tier Corporate Order
-                    </h3>
-                    <p className="text-xs text-bark-700">
-                      Combine Staff + Leadership/Client hampers in one shipment sharing setup &amp; freight.
-                    </p>
+                {/* Multi-Recipient Tier Option */}
+                <div className="rounded-2xl border border-white/10 bg-[#0B120F]/90 p-5 space-y-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5">
+                      <Users className="h-4 w-4 text-champagne-300" />
+                      <div>
+                        <h4 className="text-xs font-bold text-white">
+                          Multi-Recipient Tier Order (Optional)
+                        </h4>
+                        <p className="text-[11px] text-zinc-400">
+                          Combine Staff hampers + Leadership/Client hampers in one quote
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleToggleMultiTier(!multiTierEnabled)}
+                      className={`rounded-full px-3.5 py-1 text-xs font-semibold border transition-colors ${
+                        multiTierEnabled
+                          ? 'border-champagne-400/50 bg-champagne-500/20 text-champagne-200'
+                          : 'border-white/15 bg-white/5 text-zinc-400'
+                      }`}
+                    >
+                      {multiTierEnabled ? 'Enabled' : 'Enable Tier 2'}
+                    </button>
                   </div>
-                  <label className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-cream-100 px-3 py-1.5 text-xs font-bold text-bark-900">
-                    <input
-                      type="checkbox"
-                      checked={multiTierEnabled}
-                      onChange={(e) => handleToggleMultiTier(e.target.checked)}
-                      className="h-4 w-4 rounded accent-terracotta-600"
-                    />
-                    {multiTierEnabled ? 'Multi-Tier Enabled' : 'Add Tier 2 Box'}
-                  </label>
-                </div>
 
-                {multiTierEnabled && (
-                  <div className="mt-4 space-y-3 border-t border-stone-200 pt-4 text-xs">
-                    <div className="grid gap-3 sm:grid-cols-3">
-                      <label className="sm:col-span-1">
-                        <span className="font-semibold text-bark-800">Tier 2 Label</span>
+                  {multiTierEnabled && (
+                    <div className="space-y-3 border-t border-white/10 pt-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                         <input
                           type="text"
                           value={secondaryTier.tier_label}
-                          onChange={(e) => handleSecondaryTierChange({ tier_label: e.target.value })}
-                          className="mt-1 w-full rounded-lg border border-stone-200 bg-cream-50/40 px-2.5 py-1.5 text-xs font-semibold"
+                          onChange={(e) =>
+                            handleSecondaryTierChange({ tier_label: e.target.value })
+                          }
+                          className="rounded-xl border border-white/15 bg-black/50 px-3 py-2 text-xs text-white"
+                          placeholder="Tier 2 Label"
                         />
-                      </label>
-                      <label>
-                        <span className="font-semibold text-bark-800">Tier 2 Qty</span>
                         <input
                           type="number"
                           min={1}
                           value={secondaryTier.quantity}
-                          onChange={(e) => handleSecondaryTierChange({ quantity: e.target.value })}
-                          className="mt-1 w-full rounded-lg border border-stone-200 bg-cream-50/40 px-2.5 py-1.5 font-mono text-xs font-bold"
+                          onChange={(e) =>
+                            handleSecondaryTierChange({ quantity: e.target.value })
+                          }
+                          className="rounded-xl border border-white/15 bg-black/50 px-3 py-2 text-xs font-mono text-white"
+                          placeholder="Qty"
                         />
-                      </label>
-                      <label>
-                        <span className="font-semibold text-bark-800">Recipient Type</span>
                         <select
                           value={secondaryTier.recipient_type}
                           onChange={(e) =>
                             handleSecondaryTierChange({ recipient_type: e.target.value })
                           }
-                          className="mt-1 w-full rounded-lg border border-stone-200 bg-cream-50/40 px-2.5 py-1.5 text-xs font-semibold"
+                          className="rounded-xl border border-white/15 bg-[#0B120F] px-3 py-2 text-xs text-white"
                         >
-                          <option value="employee">Employee (₹5k alert)</option>
-                          <option value="client">Client (194R ₹20k alert)</option>
+                          <option value="client">Client (194R check)</option>
+                          <option value="employee">Employee (₹5k check)</option>
                         </select>
-                      </label>
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between font-semibold text-bark-800">
-                        <span>
-                          Tier 2 Items ({secondaryTier.product_ids.length}/{settings?.box_max_items || 4})
-                        </span>
-                        {checkingMultiTier && (
-                          <span className="text-terracotta-600">Updating combined order...</span>
-                        )}
                       </div>
-                      {secondaryTier.product_ids.map((pid) => {
-                        const prod = products.find((p) => p._id === pid);
-                        if (!prod) return null;
-                        return (
-                          <div
-                            key={pid}
-                            className="flex items-center justify-between rounded-lg border border-stone-200 bg-cream-50/60 px-3 py-2"
-                          >
-                            <div>
-                              <span className="font-bold text-bark-900">{prod.name}</span>
-                              <span className="ml-2 text-[11px] text-bark-700">
-                                {prod.artisan_group} · GST {prod.gst_rate}%
-                              </span>
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <span className="font-mono font-bold text-terracotta-600">
-                                {formatINR(prod.price_paise)}
-                              </span>
-                              <button
-                                type="button"
-                                disabled={secondaryTier.product_ids.length <= 1}
-                                onClick={() =>
-                                  handleSecondaryTierChange({
-                                    product_ids: secondaryTier.product_ids.filter((id) => id !== pid),
-                                  })
+
+                      <div className="flex flex-wrap gap-1.5">
+                        {products.slice(0, 8).map((p) => {
+                          const picked = secondaryTier.product_ids.includes(p._id);
+                          return (
+                            <button
+                              key={p._id}
+                              type="button"
+                              onClick={() => {
+                                const next = picked
+                                  ? secondaryTier.product_ids.filter((id) => id !== p._id)
+                                  : [...secondaryTier.product_ids.slice(0, 3), p._id];
+                                if (next.length > 0) {
+                                  handleSecondaryTierChange({ product_ids: next });
                                 }
-                                className="rounded p-1 text-bark-700 hover:text-terracotta-600 disabled:opacity-35"
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </button>
-                            </div>
-                          </div>
-                        );
-                      })}
+                              }}
+                              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-medium border ${
+                                picked
+                                  ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-200'
+                                  : 'border-white/10 bg-white/[0.03] text-zinc-400'
+                              }`}
+                            >
+                              {picked && <Check className="h-2.5 w-2.5" />}
+                              {p.name.split(' ').slice(0, 2).join(' ')}
+                            </button>
+                          );
+                        })}
+                      </div>
 
-                      {secondaryTier.product_ids.length < (settings?.box_max_items || 4) && (
-                        <div className="flex gap-2 pt-1">
-                          <select
-                            value={multiTierAddProductId}
-                            onChange={(e) => setMultiTierAddProductId(e.target.value)}
-                            className="flex-1 rounded-xl border border-stone-200 bg-white px-3 py-1.5 text-xs"
-                          >
-                            <option value="">+ Add item to Tier 2 box...</option>
-                            {products
-                              .filter((p) => !secondaryTier.product_ids.includes(p._id))
-                              .map((p) => (
-                                <option key={p._id} value={p._id}>
-                                  {p.name} — {formatINR(p.price_paise)} (GST {p.gst_rate}%)
-                                </option>
-                              ))}
-                          </select>
-                          <button
-                            type="button"
-                            disabled={!multiTierAddProductId}
-                            onClick={() => {
-                              if (!multiTierAddProductId) return;
-                              handleSecondaryTierChange({
-                                product_ids: [...secondaryTier.product_ids, multiTierAddProductId],
-                              });
-                              setMultiTierAddProductId('');
-                            }}
-                            className="rounded-xl bg-forest-700 px-3 py-1.5 text-xs font-bold text-cream-50 hover:bg-forest-800 disabled:opacity-40"
-                          >
-                            Add
-                          </button>
-                        </div>
+                      {checkingMultiTier && (
+                        <p className="text-[11px] text-zinc-400">Recalculating multi-tier...</p>
                       )}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Tax-Smart Bundled vs Itemised Visual Comparator + Compliance Alerts */}
-              {builderCheck?.pricing && (
-                <div className="rounded-2xl border border-stone-200 bg-white p-4 text-xs shadow-sm">
-                  <div className="mb-2 flex items-center justify-between font-bold text-bark-900">
-                    <span>Bundled vs. Itemised HSN GST Comparator</span>
-                    <span className="font-mono text-[11px] uppercase text-forest-700">
-                      Active: {builderCheck.pricing.gst_mode}
-                    </span>
-                  </div>
-                  <div className="grid gap-2.5 sm:grid-cols-2">
-                    <div className="rounded-xl bg-cream-50 p-3 ring-1 ring-stone-200">
-                      <div className="text-[11px] text-bark-700">
-                        Bundled Mode ({builderCheck.pricing.max_gst_rate}% Mixed Supply)
-                      </div>
-                      <div className="mt-0.5 font-mono text-sm font-extrabold text-bark-900">
-                        {formatINR(builderCheck.pricing.bundled_gst_paise)} GST/unit
-                      </div>
-                    </div>
-                    <div className="rounded-xl bg-emerald-50 p-3 ring-1 ring-emerald-500/25">
-                      <div className="text-[11px] text-emerald-800">
-                        Itemised HSN Billing (~{builderCheck.tax_optimization?.weighted_avg_gst_rate}%)
-                      </div>
-                      <div className="mt-0.5 font-mono text-sm font-extrabold text-emerald-950">
-                        {formatINR(builderCheck.pricing.itemised_gst_paise)} GST/unit
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {builderCheck?.tax_optimization?.has_mixed_gst_trap && (
-                <motion.div
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className="rounded-2xl border border-amber-500/45 bg-amber-50 p-4 text-xs text-amber-950 shadow-sm"
-                >
-                  <div className="flex items-start gap-2.5">
-                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
-                    <div>
-                      <p className="font-bold">
-                        Tax-Smart Mixed-GST Savings:{' '}
-                        <AnimatedNumber
-                          value={builderCheck.tax_optimization.total_tax_savings_paise / 100}
-                          format={formatRupeesCompact}
-                          className="font-mono text-amber-900"
-                        />{' '}
-                        recoverable
-                      </p>
-                      <p className="mt-0.5">{builderCheck.tax_optimization.recommendation}</p>
-                    </div>
-                  </div>
-                </motion.div>
-              )}
-
-              {builderCheck?.compliance?.alerts?.length > 0 && (
-                <div className="space-y-2">
-                  {builderCheck.compliance.alerts.map((alert) => (
-                    <div
-                      key={alert.code}
-                      className="flex items-start gap-2 rounded-2xl border border-terracotta-500/40 bg-terracotta-50 p-3.5 text-xs text-terracotta-950 shadow-sm"
-                    >
-                      <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-terracotta-600" />
-                      <span>{alert.message}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Right 5 columns (Sticky): Animated Receipt + Studio Canvas + Save Draft */}
-            <div className="lg:col-span-5">
-              <div className="sticky top-24 space-y-5">
-                {/* Live Animated Price & Tax Receipt */}
-                {multiTierEnabled && multiTierCheck ? (
-                  <div className="rounded-2xl border-2 border-terracotta-500/35 bg-white p-5 shadow-sm">
-                    <div className="flex items-center justify-between border-b border-stone-200 pb-3">
-                      <h3 className="text-sm font-extrabold text-bark-900">
-                        Combined Multi-Tier Receipt
-                      </h3>
-                      <span className="rounded-full bg-forest-50 px-2.5 py-0.5 font-mono text-[10px] font-bold text-forest-800">
-                        {multiTierCheck.delivery.total_working_days} working days
-                      </span>
-                    </div>
-                    <div className="mt-3 space-y-2 text-xs">
-                      {multiTierCheck.tiers.map((t, idx) => (
-                        <div
-                          key={idx}
-                          className="flex items-center justify-between rounded-lg bg-cream-50 px-2.5 py-2"
-                        >
-                          <div>
-                            <div className="font-bold text-bark-900">{t.tier_label}</div>
-                            <div className="text-[11px] text-bark-700">
-                              {t.quantity} × {formatINR(t.pricing.final_unit_paise)}/unit ({t.recipient_type})
-                            </div>
-                          </div>
-                          <span className="font-mono font-bold text-bark-900">
-                            {formatINR(t.pricing.grand_total_paise)}
+                      {multiTierCheck && (
+                        <div className="rounded-xl bg-black/40 border border-champagne-400/25 p-3 text-xs flex flex-wrap justify-between gap-2">
+                          <span className="text-zinc-300">
+                            Combined Qty: <strong>{multiTierCheck.total_quantity}</strong> ·{' '}
+                            {multiTierCheck.delivery?.total_working_days} working days
+                          </span>
+                          <span className="font-mono font-bold text-champagne-300">
+                            ₹{formatRupees(multiTierCheck.combined_grand_total_paise)}
                           </span>
                         </div>
-                      ))}
-                      <div className="flex justify-between pt-1 text-bark-700">
-                        <span>Total Units ({multiTierCheck.total_quantity} hampers)</span>
-                        <span className="font-mono font-semibold text-bark-900">
-                          Pre-Tax {formatINR(multiTierCheck.combined_pre_tax_total_paise)}
-                        </span>
-                      </div>
-                      <div className="flex justify-between text-bark-700">
-                        <span>Combined GST (shared 1× setup &amp; freight)</span>
-                        <span className="font-mono font-semibold text-bark-900">
-                          {formatINR(multiTierCheck.combined_gst_total_paise)}
-                        </span>
-                      </div>
-                      <div className="flex items-baseline justify-between rounded-xl bg-terracotta-50 p-3 ring-1 ring-terracotta-500/25">
-                        <span className="text-[11px] font-bold uppercase text-terracotta-700">
-                          Combined Grand Total
-                        </span>
-                        <AnimatedNumber
-                          value={multiTierCheck.combined_grand_total_paise / 100}
-                          format={formatRupeesCompact}
-                          className="font-mono text-xl font-extrabold text-terracotta-700"
-                        />
-                      </div>
-                      {multiTierCheck.split_delivery?.guidance && (
-                        <div className="rounded-xl border border-amber-500/40 bg-amber-50 p-2.5 text-[11px] font-medium text-amber-950">
-                          <strong>Deadline Split Advisory:</strong> {multiTierCheck.split_delivery.guidance}
-                        </div>
                       )}
                     </div>
-                  </div>
-                ) : (
-                  builderCheck?.pricing && (
-                  <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
-                    <div className="flex items-center justify-between border-b border-stone-200 pb-3">
-                      <h3 className="text-sm font-extrabold text-bark-900">
-                        Live Deterministic Receipt
-                      </h3>
-                      <span className="rounded-full bg-forest-50 px-2.5 py-0.5 font-mono text-[10px] font-bold text-forest-800">
-                        {builderCheck.delivery.total_working_days} working days
+                  )}
+                </div>
+              </div>
+
+              {/* RIGHT STICKY COLUMN (5 Cols): AMAZON OBSIDIAN BUY-BOX + STUDIO CANVAS */}
+              <div className="lg:col-span-5 space-y-5 lg:sticky lg:top-32">
+                {/* Live Buy-Box Receipt */}
+                <div className="rounded-2xl border border-emerald-400/25 bg-gradient-to-b from-[#0E1813] to-[#080E0B] p-5 shadow-obsidian space-y-4">
+                  <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-3">
+                    <div>
+                      <span className="text-[10px] font-mono uppercase tracking-wider text-emerald-400">
+                        Live Quote Telemetry
                       </span>
+                      <h3 className="text-base font-bold text-white">
+                        {checkingBuilder ? 'Recalculating...' : 'Order Summary'}
+                      </h3>
                     </div>
-
-                    <div className="mt-3 space-y-2 text-xs">
-                      <div className="flex justify-between text-bark-700">
-                        <span>Items + Packaging + Branding</span>
-                        <span className="font-mono font-semibold text-bark-900">
-                          {formatINR(
-                            builderCheck.pricing.items_subtotal_paise +
-                              builderCheck.pricing.packaging_paise +
-                              builderCheck.pricing.branding_per_unit_paise
-                          )}
-                        </span>
-                      </div>
-                      <div className="flex justify-between text-bark-700">
-                        <span>Allocated Setup + Freight / unit</span>
-                        <span className="font-mono font-semibold text-bark-900">
-                          {formatINR(builderCheck.pricing.allocated_one_time_paise)}
-                        </span>
-                      </div>
-                      <div className="flex justify-between border-t border-dashed border-stone-200 pt-2 font-semibold text-bark-900">
-                        <span>Pre-Tax Unit Price</span>
-                        <AnimatedNumber
-                          value={builderCheck.pricing.pre_tax_unit_paise / 100}
-                          format={formatRupeesCompact}
-                          className="font-mono"
-                        />
-                      </div>
-                      <div className="flex justify-between text-bark-700">
-                        <span>
-                          {builderCheck.pricing.tax_split.type} ({builderCheck.pricing.max_gst_rate}%)
-                        </span>
-                        <AnimatedNumber
-                          value={builderCheck.pricing.active_gst_paise / 100}
-                          format={formatRupeesCompact}
-                          className="font-mono font-semibold text-bark-900"
-                        />
-                      </div>
-                      <div className="flex items-baseline justify-between rounded-xl bg-terracotta-50 p-3 ring-1 ring-terracotta-500/25">
-                        <div>
-                          <div className="text-[11px] font-bold uppercase text-terracotta-700">
-                            Final Unit / Grand Total
-                          </div>
-                          <div className="font-mono text-xs font-semibold text-bark-800">
-                            <AnimatedNumber
-                              value={builderCheck.pricing.final_unit_paise / 100}
-                              format={formatRupeesCompact}
-                            />{' '}
-                            / hamper
-                          </div>
-                        </div>
-                        <AnimatedNumber
-                          value={builderCheck.pricing.grand_total_paise / 100}
-                          format={formatRupeesCompact}
-                          className="font-mono text-xl font-extrabold text-terracotta-700"
-                        />
-                      </div>
-                    </div>
-
-                    {builderCheck?.impact && (
-                      <div className="mt-3 grid grid-cols-2 gap-2 text-center text-[11px]">
-                        <div className="rounded-lg bg-forest-50 p-2 font-semibold text-forest-900">
-                          Est.{' '}
-                          <AnimatedNumber
-                            value={builderCheck.impact.total_artisan_hours}
-                            format={(v) => Math.round(v).toLocaleString('en-IN')}
-                            className="font-mono font-bold"
-                          />{' '}
-                          artisan hrs
-                        </div>
-                        <div className="rounded-lg bg-emerald-50 p-2 font-semibold text-emerald-900">
-                          Est.{' '}
-                          <AnimatedNumber
-                            value={builderCheck.impact.total_plastic_avoided_kg}
-                            format={(v) => v.toFixed(1)}
-                            className="font-mono font-bold"
-                          />{' '}
-                          kg plastic avoided
-                        </div>
-                      </div>
+                    {builderCheck && (
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                          builderCheck.valid
+                            ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/35'
+                            : 'bg-rose-500/20 text-rose-300 border border-rose-400/35'
+                        }`}
+                      >
+                        {builderCheck.valid ? 'Constraints Pass' : 'Check Limits'}
+                      </span>
                     )}
                   </div>
-                )
-                )}
 
+                  {builderCheck?.pricing && (
+                    <div className="space-y-2 text-xs">
+                      <div className="flex justify-between text-zinc-400">
+                        <span>Pre-Tax / Hamper</span>
+                        <span className="font-mono text-zinc-200">
+                          ₹{formatRupees(builderCheck.pricing.pre_tax_unit_paise)}
+                        </span>
+                      </div>
+                      <div className="flex justify-between text-zinc-400">
+                        <span>
+                          {builderCheck.pricing.tax_split?.type} ({builderCheck.pricing.bundled_gst_rate}%)
+                        </span>
+                        <span className="font-mono text-zinc-200">
+                          ₹{formatRupees(builderCheck.pricing.bundled_gst_paise)}
+                        </span>
+                      </div>
+                      <div className="flex justify-between text-sm font-bold text-white border-t border-white/10 pt-2">
+                        <span>Final Unit Price</span>
+                        <span className="font-mono text-emerald-300">
+                          ₹
+                          <AnimatedNumber
+                            value={builderCheck.pricing.final_unit_paise / 100}
+                            format={(v) =>
+                              v.toLocaleString('en-IN', {
+                                minimumFractionDigits: 2,
+                                maximumFractionDigits: 2,
+                              })
+                            }
+                          />
+                        </span>
+                      </div>
+                      <div className="flex justify-between items-baseline rounded-xl bg-black/45 border border-white/10 px-3.5 py-2.5">
+                        <span className="text-zinc-300 font-semibold">
+                          Grand Total ({multiTierEnabled && multiTierCheck ? multiTierCheck.total_quantity : reqs.quantity}u)
+                        </span>
+                        <span className="font-mono text-lg font-bold text-champagne-300">
+                          ₹
+                          <AnimatedNumber
+                            value={activeGrandTotalPaise / 100}
+                            format={(v) =>
+                              v.toLocaleString('en-IN', {
+                                minimumFractionDigits: 2,
+                                maximumFractionDigits: 2,
+                              })
+                            }
+                          />
+                        </span>
+                      </div>
+                    </div>
+                  )}
+
+                  {builderCheck?.delivery && (
+                    <TimelineSegmentBar
+                      delivery={builderCheck.delivery}
+                      deadlineDays={reqs.deadline_days ? Number(reqs.deadline_days) : null}
+                    />
+                  )}
+
+                  {builderCheck?.impact && (
+                    <div className="flex items-center justify-between text-[11px] text-zinc-300 bg-white/[0.03] rounded-xl px-3 py-2 border border-white/10">
+                      <span className="inline-flex items-center gap-1">
+                        <Leaf className="h-3.5 w-3.5 text-emerald-400" />
+                        Est. {builderCheck.impact.estimated_plastic_avoided_kg} kg plastic avoided
+                      </span>
+                      <span className="font-mono text-champagne-300">
+                        {builderCheck.impact.estimated_artisan_hours} artisan hrs
+                      </span>
+                    </div>
+                  )}
+
+                  {/* Client Name + Save Draft CTA */}
+                  <div className="space-y-2.5 pt-2 border-t border-white/10">
+                    <input
+                      type="text"
+                      value={reqs.client_name}
+                      onChange={(e) => setReqs({ ...reqs, client_name: e.target.value })}
+                      placeholder="Corporate Client Name"
+                      className="w-full rounded-xl border border-white/15 bg-black/50 px-3.5 py-2 text-xs text-white focus:border-emerald-400 focus:outline-none"
+                    />
+                    <MagneticButton
+                      type="button"
+                      onClick={handleSaveDraftQuote}
+                      disabled={savingQuote || builderProductIds.length === 0}
+                      className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-champagne-400 to-amber-300 hover:from-champagne-300 hover:to-amber-200 text-obsidian-950 font-bold py-3 text-sm shadow-goldGlow disabled:opacity-60"
+                    >
+                      <Save className="h-4 w-4" />
+                      <span>
+                        {savingQuote
+                          ? 'Saving Draft Quote...'
+                          : 'Save Draft Quote for Kottravai Admin Review'}
+                      </span>
+                    </MagneticButton>
+                  </div>
+
+                  {savedQuote && (
+                    <motion.div
+                      initial={{ opacity: 0, scale: 0.96 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      className="rounded-xl border border-emerald-400/50 bg-emerald-500/15 p-3.5 space-y-2"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-200">
+                          <AnimatedCheckmark className="h-4 w-4 text-emerald-300" /> Draft Saved:{' '}
+                          <span className="font-mono">{savedQuote.quote_number}</span>
+                        </span>
+                        <span className="text-[10px] font-mono uppercase bg-black/40 px-2 py-0.5 rounded text-emerald-300">
+                          {savedQuote.status}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={onOpenAdmin}
+                        className="w-full rounded-lg border border-emerald-400/40 bg-black/40 hover:bg-emerald-500/20 py-1.5 text-xs font-semibold text-emerald-200 flex items-center justify-center gap-1"
+                      >
+                        <Layers className="h-3.5 w-3.5" /> Open Admin Portal to Release &amp; Mint PDF
+                      </button>
+                    </motion.div>
+                  )}
+                </div>
+
+                {/* Live Studio Canvas Mockup */}
                 <LogoMockupCanvas
-                  items={builderCheck?.items || []}
+                  items={builderItems}
                   brandingMethod={reqs.branding_method}
                   logoUrl={logoUrl}
                   onLogoUploaded={(url, key) => {
                     setLogoUrl(url);
                     setLogoKey(key || '');
+                    setSavedQuote(null);
                   }}
                 />
-
-                <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-heirloom">
-                  <MagneticButton
-                    type="button"
-                    disabled={savingQuote || builderProductIds.length === 0}
-                    onClick={handleSaveDraftQuote}
-                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-terracotta-600 px-5 py-3 text-sm font-bold text-white shadow-sm hover:bg-terracotta-700 disabled:opacity-55"
-                  >
-                    {savingQuote ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <FileCheck2 className="h-4 w-4" />
-                    )}
-                    {savingQuote
-                      ? 'Saving Draft Quote...'
-                      : 'Save Draft Quote for Kottravai Admin Review'}
-                  </MagneticButton>
-
-                  {saveError && (
-                    <p className="mt-2 text-xs font-semibold text-terracotta-600">{saveError}</p>
-                  )}
-
-                  {savedQuote && (
-                    <motion.div
-                      initial={{ opacity: 0, y: 6, scale: 0.98 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      className="mt-3 rounded-xl border border-emerald-600/30 bg-gradient-to-br from-emerald-50 to-white p-3.5 text-xs text-emerald-950 shadow-sm"
-                    >
-                      <div className="flex items-center justify-between gap-2 font-bold">
-                        <span className="flex items-center gap-1.5">
-                          <CheckCircle2 className="h-4 w-4 text-emerald-700" />
-                          Draft Saved: <span className="font-mono">{savedQuote.quote_number}</span>
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            navigator.clipboard?.writeText(savedQuote.quote_number);
-                            addToast({
-                              title: 'Quote ID Copied',
-                              message: savedQuote.quote_number,
-                              variant: 'info',
-                            });
-                          }}
-                          className="inline-flex items-center gap-1 rounded-md bg-white px-2 py-0.5 font-mono text-[10px] text-emerald-900 ring-1 ring-emerald-600/20 hover:bg-emerald-100"
-                        >
-                          <Copy className="h-3 w-3" />
-                          Copy
-                        </button>
-                      </div>
-                      <p className="mt-1 text-emerald-900">
-                        {savedQuote.quantity} hampers · Total{' '}
-                        <strong className="font-mono">
-                          {formatINR(savedQuote.pricing_breakdown?.grand_total_paise)}
-                        </strong>
-                        . Ready for Admin review &amp; PDF release.
-                      </p>
-                      {onOpenAdmin && (
-                        <button
-                          type="button"
-                          onClick={onOpenAdmin}
-                          className="mt-2 inline-flex items-center gap-1 rounded-lg bg-forest-800 px-3 py-1.5 text-xs font-bold text-cream-50 hover:bg-forest-900"
-                        >
-                          Open Admin Portal →
-                        </button>
-                      )}
-                    </motion.div>
-                  )}
-                </div>
               </div>
             </div>
-          </section>
+          </div>
         )}
       </StepSlideTransition>
     </div>

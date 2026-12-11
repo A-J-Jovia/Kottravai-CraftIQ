@@ -2,11 +2,11 @@ import React, { useEffect, useId, useState } from 'react';
 import { apiUrl } from '../utils/api';
 
 const SURFACE_THEMES = {
-  Drinkware: 'from-amber-50 via-orange-50/70 to-stone-100',
-  Desk: 'from-stone-100 via-amber-50/60 to-emerald-50/50',
-  Food: 'from-orange-50 via-amber-50/80 to-stone-100',
-  Textile: 'from-emerald-50 via-teal-50/60 to-stone-100',
-  Decor: 'from-rose-50/70 via-amber-50/60 to-stone-100',
+  Drinkware: 'from-amber-950/60 via-stone-900/80 to-obsidian-950',
+  Desk: 'from-emerald-950/50 via-stone-900/80 to-obsidian-950',
+  Food: 'from-orange-950/55 via-stone-900/80 to-obsidian-950',
+  Textile: 'from-teal-950/55 via-emerald-950/70 to-obsidian-950',
+  Decor: 'from-rose-950/45 via-stone-900/80 to-obsidian-950',
 };
 
 export default function ProductArtwork({

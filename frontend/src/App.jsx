@@ -1,127 +1,143 @@
-import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import React, { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { MotionConfig, AnimatePresence, motion } from 'framer-motion';
 import {
+  Sparkles,
+  Package,
+  ShieldCheck,
+  Award,
+  Hammer,
+  RefreshCw,
+  Database,
+  HardDrive,
+  Search,
+  Command,
   ArrowRight,
   CheckCircle2,
-  Command,
-  Database,
-  Factory,
-  HardDrive,
-  LayoutGrid,
-  QrCode,
-  RefreshCw,
-  Search,
-  ShieldCheck,
-  Sparkles,
-  Wand2,
   X,
+  Activity,
+  ExternalLink,
+  Cpu,
 } from 'lucide-react';
 import BuyerFlow from './components/BuyerFlow';
-import CatalogExplorer, { formatINR } from './components/CatalogExplorer';
-import { StepSlideTransition } from './components/MotionPrimitives';
-import { useToast } from './components/ToastProvider';
+import {
+  AnimatedCheckmark,
+  ShimmerSkeleton,
+  StepSlideTransition,
+  ZAxisModalWrapper,
+} from './components/MotionPrimitives';
 import { apiUrl } from './utils/api';
 
-const AdminPanel = lazy(() => import('./components/AdminPanel'));
-const ImpactPassport = lazy(() => import('./components/ImpactPassport'));
-const ArtisanPortal = lazy(() => import('./components/ArtisanPortal'));
+const CatalogExplorer = React.lazy(() => import('./components/CatalogExplorer'));
+const AdminPanel = React.lazy(() => import('./components/AdminPanel'));
+const ImpactPassport = React.lazy(() => import('./components/ImpactPassport'));
+const ArtisanPortal = React.lazy(() => import('./components/ArtisanPortal'));
 
-function parseLocationRoute() {
-  const path = window.location.pathname || '/';
-  const match = path.match(/^\/impact\/([a-zA-Z0-9_-]+)/);
-  if (match) {
-    return { view: 'impact', impactId: match[1] };
-  }
-  if (path === '/impact') {
-    return { view: 'impact', impactId: null };
-  }
-  if (path === '/admin') {
-    return { view: 'admin', impactId: null };
-  }
-  if (path === '/catalog') {
-    return { view: 'catalog', impactId: null };
-  }
-  if (path === '/artisans') {
-    return { view: 'artisans', impactId: null };
-  }
-  return { view: 'buyer', impactId: null };
+const TRAIL_STAGES = [
+  { id: 'brief', label: 'Brief Parsed' },
+  { id: 'options', label: '3 Options Solved' },
+  { id: 'customizer', label: 'Customized' },
+  { id: 'draft', label: 'Draft Saved' },
+  { id: 'released', label: 'Admin Released' },
+  { id: 'approved', label: 'Client Approved' },
+];
+
+function extractImpactTokenFromPath() {
+  const match = window.location.pathname.match(/^\/impact\/([^/]+)\/?$/);
+  return match ? decodeURIComponent(match[1]) : null;
 }
 
-function KottravaiEmblem() {
+function TabFallback() {
   return (
-    <motion.svg
-      whileHover={{ rotate: 6, scale: 1.06 }}
-      transition={{ type: 'spring', stiffness: 400, damping: 20 }}
-      viewBox="0 0 36 36"
-      className="h-9 w-9 shrink-0 shadow-sm"
-      aria-hidden="true"
-    >
-      <defs>
-        <linearGradient id="kottravaiBadge" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#1B4534" />
-          <stop offset="100%" stopColor="#0D261C" />
-        </linearGradient>
-      </defs>
-      <rect width="36" height="36" rx="11" fill="url(#kottravaiBadge)" />
-      <path d="M18 7.5 C24 7.5, 27 14, 18 26 C9 14, 12 7.5, 18 7.5 Z" fill="#C45C3E" />
-      <path d="M18 11 C21 13, 21 20, 18 25 C15 20, 15 13, 18 11 Z" fill="#FAF5EC" opacity="0.92" />
-      <circle cx="18" cy="28.8" r="1.6" fill="#E2B45A" />
-    </motion.svg>
+    <div className="mx-auto max-w-7xl px-4 sm:px-6 py-10 space-y-5">
+      <div className="glass-obsidian rounded-2xl p-6 space-y-4">
+        <ShimmerSkeleton className="h-6 w-56 rounded-lg" />
+        <ShimmerSkeleton className="h-4 w-96 max-w-full rounded-lg" />
+      </div>
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <ShimmerSkeleton className="h-56 rounded-2xl" />
+        <ShimmerSkeleton className="h-56 rounded-2xl" />
+        <ShimmerSkeleton className="h-56 rounded-2xl" />
+      </div>
+    </div>
   );
 }
 
-const QUOTE_TRAIL_STAGES = [
-  { id: 'brief', label: 'Brief Parsed', view: 'buyer', step: 2 },
-  { id: 'options', label: '3 Options Solved', view: 'buyer', step: 3 },
-  { id: 'customizer', label: 'Customized', view: 'buyer', step: 4 },
-  { id: 'draft', label: 'Draft Saved', view: 'admin' },
-  { id: 'released', label: 'Admin Released', view: 'impact' },
-  { id: 'approved', label: 'Client Approved', view: 'impact' },
-];
-
-const STAGE_ORDER = ['brief', 'options', 'customizer', 'draft', 'released', 'approved'];
-
 export default function App() {
-  const initialRoute = parseLocationRoute();
-  const { addToast } = useToast();
-
-  const [activeView, setActiveView] = useState(initialRoute.view);
-  const [impactQuoteId, setImpactQuoteId] = useState(initialRoute.impactId);
-
-  const [health, setHealth] = useState(null);
-  const [healthError, setHealthError] = useState('');
-  const [statusDrawerOpen, setStatusDrawerOpen] = useState(false);
-  const [cmdOpen, setCmdOpen] = useState(false);
-  const [cmdQuery, setCmdQuery] = useState('');
+  const initialToken = extractImpactTokenFromPath();
+  const [activeTab, setActiveTab] = useState(initialToken ? 'impact' : 'buyer');
+  const [activeShareToken, setActiveShareToken] = useState(initialToken);
+  const [latestQuoteMeta, setLatestQuoteMeta] = useState(null);
 
   const [products, setProducts] = useState([]);
   const [settings, setSettings] = useState(null);
   const [brandingOptions, setBrandingOptions] = useState([]);
-  const [latestShareToken, setLatestShareToken] = useState(null);
+  const [health, setHealth] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [catalogError, setCatalogError] = useState('');
 
-  // Active Quote Journey Trail state
-  const [trailStage, setTrailStage] = useState(null);
-  const [activeQuoteNumber, setActiveQuoteNumber] = useState('');
-  const [buyerExternalStep, setBuyerExternalStep] = useState(null);
+  // Navigation & overlay drawers
+  const [externalStep, setExternalStep] = useState(null);
+  const [currentStage, setCurrentStage] = useState('brief');
+  const [cmdOpen, setCmdOpen] = useState(false);
+  const [cmdQuery, setCmdQuery] = useState('');
+  const [statusDrawerOpen, setStatusDrawerOpen] = useState(false);
+
+  const loadWorkspaceData = useCallback(async (isManual = false) => {
+    if (isManual) setRefreshing(true);
+    setCatalogError('');
+    try {
+      const [healthRes, prodRes] = await Promise.all([
+        fetch(apiUrl('/api/health')),
+        fetch(apiUrl('/api/products')),
+      ]);
+
+      if (healthRes.ok) {
+        const hData = await healthRes.json();
+        setHealth(hData);
+      }
+
+      if (!prodRes.ok) {
+        throw new Error(`Catalog API returned ${prodRes.status}`);
+      }
+
+      const prodData = await prodRes.json();
+      setProducts(prodData.products || []);
+      setSettings(prodData.settings || null);
+      setBrandingOptions(prodData.brandingOptions || []);
+    } catch (err) {
+      setCatalogError(err.message || 'Could not reach Kottravai API');
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
 
   useEffect(() => {
+    loadWorkspaceData(false);
+  }, [loadWorkspaceData]);
+
+  // Browser back/forward deep link listener
+  useEffect(() => {
     const onPopState = () => {
-      const next = parseLocationRoute();
-      setActiveView(next.view);
-      setImpactQuoteId(next.impactId);
+      const tok = extractImpactTokenFromPath();
+      if (tok) {
+        setActiveShareToken(tok);
+        setActiveTab('impact');
+      } else {
+        setActiveTab((prev) => (prev === 'impact' ? 'buyer' : prev));
+      }
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
-  // Global Cmd+K / Ctrl+K shortcut for Command Palette
+  // Ctrl+K / Cmd+K global listener
   useEffect(() => {
     const onKeyDown = (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        setCmdOpen((prev) => !prev);
+        setCmdOpen((v) => !v);
       } else if (e.key === 'Escape') {
         setCmdOpen(false);
         setStatusDrawerOpen(false);
@@ -131,542 +147,661 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  function navigateTo(view, shareToken = null) {
-    setActiveView(view);
-    if (view === 'impact') {
-      const targetToken = shareToken || latestShareToken || null;
-      setImpactQuoteId(targetToken);
-      const nextPath = targetToken ? `/impact/${targetToken}` : '/impact';
-      window.history.pushState({}, '', nextPath);
-    } else if (view === 'admin') {
-      window.history.pushState({}, '', '/admin');
-    } else if (view === 'catalog') {
-      window.history.pushState({}, '', '/catalog');
-    } else if (view === 'artisans') {
-      window.history.pushState({}, '', '/artisans');
-    } else {
+  const navigateTab = useCallback((tabId, shareTokenOverride = null) => {
+    setActiveTab(tabId);
+    if (tabId === 'impact') {
+      const tokenToUse = shareTokenOverride || activeShareToken;
+      if (tokenToUse) {
+        setActiveShareToken(tokenToUse);
+        const targetPath = `/impact/${encodeURIComponent(tokenToUse)}`;
+        if (window.location.pathname !== targetPath) {
+          window.history.pushState({}, '', targetPath);
+        }
+      }
+    } else if (window.location.pathname.startsWith('/impact/')) {
       window.history.pushState({}, '', '/');
     }
-  }
+  }, [activeShareToken]);
 
-  async function loadDashboard() {
-    setLoading(true);
-    setHealthError('');
-    setCatalogError('');
+  const handleOpenImpactPassport = useCallback((token) => {
+    if (token) setActiveShareToken(token);
+    navigateTab('impact', token);
+  }, [navigateTab]);
 
-    try {
-      const [healthRes, productsRes] = await Promise.all([
-        fetch(apiUrl('/api/health')),
-        fetch(apiUrl('/api/products')),
-      ]);
-
-      if (!healthRes.ok) {
-        throw new Error(`Health check returned HTTP ${healthRes.status}`);
-      }
-      const healthData = await healthRes.json();
-      setHealth(healthData);
-
-      if (!productsRes.ok) {
-        throw new Error(`Products API returned HTTP ${productsRes.status}`);
-      }
-      const productsData = await productsRes.json();
-      setProducts(productsData.products || []);
-      setSettings(productsData.settings || null);
-      setBrandingOptions(productsData.brandingOptions || []);
-    } catch (err) {
-      const message = err instanceof Error ? err.message : 'Unable to reach backend API';
-      if (!health) setHealthError(message);
-      setCatalogError(message);
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    loadDashboard();
+  const handleQuoteCreated = useCallback((quote) => {
+    if (!quote) return;
+    setLatestQuoteMeta({
+      _id: quote._id,
+      quote_number: quote.quote_number,
+      share_token: quote.share_token,
+      status: quote.status,
+      pdf_url: quote.pdf_url,
+    });
+    if (quote.share_token) setActiveShareToken(quote.share_token);
+    setCurrentStage('draft');
   }, []);
 
-  const totalArtisanGroups = useMemo(() => {
-    return new Set(products.map((p) => p.artisan_group)).size;
-  }, [products]);
-
-  const navItems = [
-    { id: 'buyer', label: 'Buyer Studio', icon: Wand2 },
-    { id: 'catalog', label: `Catalog (${products.length})`, icon: LayoutGrid },
-    { id: 'artisans', label: 'Artisan Hub', icon: Factory },
-    { id: 'impact', label: 'Impact Passport', icon: QrCode },
-    { id: 'admin', label: 'Admin Portal', icon: ShieldCheck },
-  ];
-
-  const cmdMatches = useMemo(() => {
-    const q = cmdQuery.trim().toLowerCase();
-    const quickNav = navItems.map((item) => ({
-      type: 'view',
-      id: item.id,
-      title: `Go to ${item.label}`,
-      subtitle: 'Workspace Screen',
-      action: () => {
-        if (item.id === 'impact') navigateTo('impact', impactQuoteId || latestShareToken);
-        else navigateTo(item.id);
-        setCmdOpen(false);
-      },
+  const handleQuoteReleased = useCallback((quote) => {
+    if (!quote) return;
+    setLatestQuoteMeta((prev) => ({
+      ...(prev || {}),
+      _id: quote._id,
+      quote_number: quote.quote_number,
+      share_token: quote.share_token || prev?.share_token,
+      status: quote.status || 'Released',
+      pdf_url: quote.pdf_url || prev?.pdf_url,
     }));
+    if (quote.share_token) setActiveShareToken(quote.share_token);
+    setCurrentStage('released');
+  }, []);
 
-    const skuItems = products.slice(0, 25).map((p) => ({
-      type: 'sku',
-      id: p._id,
-      title: p.name,
-      subtitle: `${p.category} · ${p.artisan_group} · ${formatINR(p.price_paise)}`,
-      action: () => {
-        navigateTo('catalog');
-        setCmdOpen(false);
-        addToast({
-          title: `Opened Catalog`,
-          message: `Use filter bar to inspect "${p.name}".`,
-          variant: 'info',
-        });
-      },
+  const handleQuoteApproved = useCallback((quote) => {
+    if (!quote) return;
+    setLatestQuoteMeta((prev) => ({
+      ...(prev || {}),
+      _id: quote._id,
+      quote_number: quote.quote_number,
+      share_token: quote.share_token || prev?.share_token,
+      status: quote.status || 'Approved',
+      pdf_url: quote.pdf_url || prev?.pdf_url,
     }));
+    setCurrentStage('approved');
+    loadWorkspaceData(false);
+  }, [loadWorkspaceData]);
 
-    const all = [...quickNav, ...skuItems];
-    if (!q) return all.slice(0, 8);
-    return all
-      .filter(
-        (entry) =>
-          entry.title.toLowerCase().includes(q) || entry.subtitle.toLowerCase().includes(q)
-      )
-      .slice(0, 8);
-  }, [cmdQuery, products, impactQuoteId, latestShareToken]);
-
-  const isHealthy = Boolean(health?.mongodb?.connected);
-  const currentTrailIndex = trailStage ? STAGE_ORDER.indexOf(trailStage) : -1;
-
-  function updateTrail(stage, meta = {}) {
-    setTrailStage((prev) => {
-      if (!prev) return stage;
-      return STAGE_ORDER.indexOf(stage) >= STAGE_ORDER.indexOf(prev) ? stage : prev;
+  const handleStageChange = useCallback((stageId) => {
+    setCurrentStage((prev) => {
+      const prevIdx = TRAIL_STAGES.findIndex((s) => s.id === prev);
+      const nextIdx = TRAIL_STAGES.findIndex((s) => s.id === stageId);
+      if (prevIdx >= 3 && nextIdx < prevIdx) return prev;
+      return stageId;
     });
-    if (meta.quoteNumber) setActiveQuoteNumber(meta.quoteNumber);
-    if (meta.shareToken) setLatestShareToken(meta.shareToken);
-  }
+  }, []);
+
+  const navItems = useMemo(() => [
+    { id: 'buyer', label: 'Buyer Studio', icon: Sparkles },
+    { id: 'catalog', label: `Catalog (${products.length || 25})`, icon: Package },
+    { id: 'artisan', label: 'Artisan Hub', icon: Hammer },
+    { id: 'impact', label: 'Impact Passport', icon: Award },
+    { id: 'admin', label: 'Admin Portal', icon: ShieldCheck },
+  ], [products.length]);
+
+  const commandActions = useMemo(() => {
+    const base = [
+      {
+        id: 'go-buyer-1',
+        group: 'Navigation',
+        label: 'New AI Brief Intake',
+        hint: 'Buyer Studio · Step 1',
+        run: () => {
+          navigateTab('buyer');
+          setExternalStep(1);
+        },
+      },
+      {
+        id: 'go-catalog',
+        group: 'Navigation',
+        label: 'Browse Artisan Catalog & Netflix Shelves',
+        hint: `${products.length || 25} handcrafted SKUs`,
+        run: () => navigateTab('catalog'),
+      },
+      {
+        id: 'go-artisan',
+        group: 'Navigation',
+        label: 'Open Tamil Nadu Artisan Cluster Hub',
+        hint: 'Live loom & workshop capacity telemetry',
+        run: () => navigateTab('artisan'),
+      },
+      {
+        id: 'go-impact',
+        group: 'Navigation',
+        label: 'View Artisan Impact Passport',
+        hint: activeShareToken ? `Token ${activeShareToken.slice(0, 8)}...` : 'Certificate Preview',
+        run: () => navigateTab('impact'),
+      },
+      {
+        id: 'go-admin',
+        group: 'Navigation',
+        label: 'Open Admin Gatekeeper & Order Queue',
+        hint: 'Release quotes, edit slabs & GST rules',
+        run: () => navigateTab('admin'),
+      },
+      {
+        id: 'sync-cloud',
+        group: 'Telemetry',
+        label: 'Refresh Cloud Telemetry & Catalog',
+        hint: 'Re-ping MongoDB Atlas, AWS S3 & SKUs',
+        run: () => loadWorkspaceData(true),
+      },
+    ];
+    if (latestQuoteMeta?.share_token) {
+      base.unshift({
+        id: 'open-latest-passport',
+        group: 'Active Quote',
+        label: `Open Passport for ${latestQuoteMeta.quote_number || 'Latest Quote'}`,
+        hint: `Status: ${latestQuoteMeta.status || 'Draft'}`,
+        run: () => handleOpenImpactPassport(latestQuoteMeta.share_token),
+      });
+    }
+    const q = cmdQuery.trim().toLowerCase();
+    return q
+      ? base.filter((a) => `${a.label} ${a.hint} ${a.group}`.toLowerCase().includes(q))
+      : base;
+  }, [
+    products.length,
+    activeShareToken,
+    latestQuoteMeta,
+    cmdQuery,
+    navigateTab,
+    loadWorkspaceData,
+    handleOpenImpactPassport,
+  ]);
+
+  const currentStageIndex = Math.max(
+    0,
+    TRAIL_STAGES.findIndex((s) => s.id === currentStage)
+  );
+  const mongoOk = Boolean(health?.mongodb?.connected);
+  const s3Mode = health?.storage?.mode === 's3';
 
   return (
-    <div className="min-h-screen text-bark-900">
-      {/* DUAL-TIER COMMAND HEADER */}
-      <header className="sticky top-0 z-40 border-b border-stone-200/80 glass-surface shadow-sm">
-        {/* Row 1: 68px Main Glass Navbar */}
-        <div className="mx-auto flex h-[68px] max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
-          {/* Brand Emblem & Editorial Title */}
-          <button
-            type="button"
-            onClick={() => navigateTo('buyer')}
-            className="flex shrink-0 items-center gap-2.5 text-left"
-          >
-            <KottravaiEmblem />
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="font-display text-lg font-extrabold tracking-tight text-bark-900">
-                  Kottravai
-                </span>
-                <span className="hidden rounded-full bg-gold-100 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-gold-600 ring-1 ring-gold-500/30 sm:inline-block">
-                  CraftIQ AI
-                </span>
-              </div>
-              <span className="hidden text-[10px] font-medium text-bark-700 lg:block">
-                Enterprise Handcrafted Gifting Engine
-              </span>
-            </div>
-          </button>
+    <MotionConfig reducedMotion="user">
+      <div className="min-h-screen flex flex-col bg-[#060A08] text-zinc-100">
+        {/* Z-Axis Shell scales back smoothly when modal / palette opens */}
+        <ZAxisModalWrapper isModalOpen={cmdOpen || statusDrawerOpen}>
+          {/* Tier 1: Cinema Glass Navbar */}
+          <header className="sticky top-0 z-40 border-b border-white/10 bg-[#060A08]/85 backdrop-blur-xl">
+            <div className="mx-auto max-w-7xl px-4 sm:px-6 h-[68px] flex items-center justify-between gap-3">
+              {/* Brand */}
+              <button
+                type="button"
+                onClick={() => navigateTab('buyer')}
+                className="flex items-center gap-3 text-left group shrink-0"
+              >
+                <div className="relative h-10 w-10 rounded-xl bg-gradient-to-br from-emerald-500/20 via-emerald-900/40 to-amber-500/20 border border-emerald-400/30 flex items-center justify-center shadow-emeraldGlow group-hover:scale-105 transition-transform">
+                  <svg viewBox="0 0 32 32" className="h-6 w-6" fill="none">
+                    <path
+                      d="M16 4C11 9.5 8 14.5 8 19.2C8 23.8 11.6 27.5 16 27.5C20.4 27.5 24 23.8 24 19.2C24 14.5 21 9.5 16 4Z"
+                      stroke="#10B981"
+                      strokeWidth="1.8"
+                      fill="rgba(16,185,129,0.16)"
+                    />
+                    <path
+                      d="M16 9V25M16 16L20.5 12.5M16 19.5L11.8 16"
+                      stroke="#E5B567"
+                      strokeWidth="1.6"
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                </div>
+                <div className="leading-tight">
+                  <div className="flex items-center gap-2">
+                    <span className="font-display text-lg font-bold tracking-tight text-white">
+                      Kottravai
+                    </span>
+                    <span className="hidden sm:inline-flex items-center rounded-full border border-champagne-400/30 bg-champagne-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-champagne-300">
+                      CraftIQ
+                    </span>
+                  </div>
+                  <p className="hidden md:block text-[11px] text-zinc-400">
+                    Enterprise Sustainable Gifting AI
+                  </p>
+                </div>
+              </button>
 
-          {/* Center Nav */}
-          <nav
-            aria-label="Primary Navigation"
-            className="flex items-center gap-1 overflow-x-auto rounded-full border border-stone-200/90 bg-cream-100/90 p-1"
-          >
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const active = activeView === item.id;
-              return (
+              {/* Center: Magic Pill Nav */}
+              <nav className="hidden lg:flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.03] p-1">
+                {navItems.map((item) => {
+                  const Icon = item.icon;
+                  const active = activeTab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => navigateTab(item.id)}
+                      className={`relative px-3.5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-colors ${
+                        active ? 'text-white' : 'text-zinc-400 hover:text-zinc-100'
+                      }`}
+                    >
+                      {active && (
+                        <motion.span
+                          layoutId="magicNavPill"
+                          transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                          className="absolute inset-0 rounded-full bg-gradient-to-r from-emerald-600/35 to-emerald-500/20 border border-emerald-400/40 shadow-[0_0_20px_-4px_rgba(16,185,129,0.55)]"
+                        />
+                      )}
+                      <Icon className={`relative z-10 h-3.5 w-3.5 ${active ? 'text-emerald-300' : ''}`} />
+                      <span className="relative z-10 whitespace-nowrap">{item.label}</span>
+                      {active && (
+                        <motion.span
+                          layoutId="magicNavUnderline"
+                          transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                          className="absolute -bottom-[5px] left-1/2 -translate-x-1/2 h-[2px] w-7 rounded-full bg-emerald-400"
+                        />
+                      )}
+                    </button>
+                  );
+                })}
+              </nav>
+
+              {/* Right: Cmd+K + Telemetry Pill */}
+              <div className="flex items-center gap-2 shrink-0">
                 <button
-                  key={item.id}
                   type="button"
-                  onClick={() =>
-                    item.id === 'impact'
-                      ? navigateTo('impact', impactQuoteId || latestShareToken)
-                      : navigateTo(item.id)
-                  }
-                  className={`relative inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition ${
-                    active ? 'text-cream-50' : 'text-bark-800 hover:text-bark-900'
-                  }`}
+                  onClick={() => setCmdOpen(true)}
+                  className="hidden sm:inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] px-3 py-1.5 text-xs text-zinc-300 transition-colors"
                 >
-                  {active && (
-                    <motion.span
-                      layoutId="activeNavPill"
-                      transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                      className={`absolute inset-0 rounded-full shadow-sm ${
-                        item.id === 'impact'
-                          ? 'bg-terracotta-600'
-                          : item.id === 'artisans'
-                            ? 'bg-forest-700'
-                            : 'bg-forest-800'
+                  <Search className="h-3.5 w-3.5 text-zinc-400" />
+                  <span className="text-zinc-400">Quick Jump</span>
+                  <kbd className="inline-flex items-center gap-0.5 rounded bg-black/50 border border-white/10 px-1.5 py-0.5 font-mono text-[10px] text-zinc-300">
+                    <Command className="h-2.5 w-2.5" />K
+                  </kbd>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setStatusDrawerOpen(true)}
+                  className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] hover:border-emerald-400/40 px-3 py-1.5 text-xs font-medium text-zinc-200 transition-colors"
+                >
+                  <span className="relative flex h-2 w-2">
+                    <span
+                      className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
+                        mongoOk ? 'bg-emerald-400' : 'bg-amber-400'
                       }`}
                     />
-                  )}
-                  <Icon className="relative z-10 h-3.5 w-3.5" />
-                  <span className="relative z-10">{item.label}</span>
-                </button>
-              );
-            })}
-          </nav>
-
-          {/* Right Controls: Cmd+K Palette Trigger & Cloud Status Drawer */}
-          <div className="flex shrink-0 items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setCmdOpen(true)}
-              title="Open Quick Command Palette (Ctrl+K)"
-              className="hidden items-center gap-1.5 rounded-full border border-stone-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-bark-800 shadow-sm transition hover:border-terracotta-500/40 hover:bg-cream-50 md:inline-flex"
-            >
-              <Command className="h-3 w-3 text-terracotta-600" />
-              <span>Quick Jump</span>
-              <kbd className="rounded bg-cream-100 px-1.5 py-0.5 font-mono text-[9px] text-bark-700 ring-1 ring-stone-200">
-                ⌘K
-              </kbd>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setStatusDrawerOpen((v) => !v)}
-              className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-bold shadow-sm transition ${
-                isHealthy
-                  ? 'border-emerald-600/25 bg-emerald-50 text-emerald-950 hover:bg-emerald-100'
-                  : 'border-terracotta-500/40 bg-terracotta-50 text-terracotta-900'
-              }`}
-            >
-              <span
-                className={`h-2 w-2 rounded-full ${
-                  isHealthy ? 'animate-pulse bg-emerald-500' : 'bg-terracotta-600'
-                }`}
-              />
-              <span className="hidden lg:inline">
-                {isHealthy ? 'Cloud Live' : 'Reconnecting'} •{' '}
-                <span className="font-mono">{products.length} SKUs</span>
-              </span>
-              <span className="lg:hidden font-mono">{products.length}</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Row 2: Persistent Active Quote Trail Bar */}
-        <AnimatePresence>
-          {trailStage && (
-            <motion.div
-              initial={{ height: 0, opacity: 0 }}
-              animate={{ height: 'auto', opacity: 1 }}
-              exit={{ height: 0, opacity: 0 }}
-              className="overflow-hidden border-t border-stone-200/70 bg-forest-900 text-cream-50"
-            >
-              <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-1.5 text-[11px] sm:px-6 lg:px-8">
-                <div className="flex items-center gap-2 overflow-x-auto">
-                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-gold-500/20 px-2 py-0.5 font-mono text-[10px] font-bold text-gold-100 ring-1 ring-gold-400/30">
-                    <Sparkles className="h-3 w-3 text-gold-400" />
-                    {activeQuoteNumber || 'ACTIVE JOURNEY'}
+                    <span
+                      className={`relative inline-flex rounded-full h-2 w-2 ${
+                        mongoOk ? 'bg-emerald-400' : 'bg-amber-400'
+                      }`}
+                    />
                   </span>
-                  <div className="flex items-center gap-1.5">
-                    {QUOTE_TRAIL_STAGES.map((st, idx) => {
-                      const done = currentTrailIndex >= idx;
-                      const current = currentTrailIndex === idx;
-                      return (
-                        <React.Fragment key={st.id}>
-                          <button
-                            type="button"
-                            disabled={!done}
-                            onClick={() => {
-                              if (!done) return;
-                              if (st.step) setBuyerExternalStep(st.step);
-                              navigateTo(st.view, latestShareToken);
-                            }}
-                            className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 font-semibold transition ${
-                              current
-                                ? 'bg-terracotta-500 text-white shadow-sm'
-                                : done
-                                  ? 'bg-emerald-800/80 text-emerald-100 hover:bg-emerald-700'
-                                  : 'text-emerald-200/45'
-                            }`}
-                          >
-                            {done && <CheckCircle2 className="h-2.5 w-2.5" />}
-                            {st.label}
-                          </button>
-                          {idx < QUOTE_TRAIL_STAGES.length - 1 && (
-                            <span className="text-emerald-200/35">→</span>
-                          )}
-                        </React.Fragment>
-                      );
-                    })}
-                  </div>
+                  <span className="hidden md:inline font-mono text-[11px]">
+                    {mongoOk ? 'Atlas' : 'Offline'} · {s3Mode ? 'S3' : 'Local'}
+                  </span>
+                  <span className="md:hidden font-mono text-[11px]">Live</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Mobile horizontal nav row */}
+            <div className="lg:hidden border-t border-white/5 px-3 py-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+              {navItems.map((item) => {
+                const Icon = item.icon;
+                const active = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => navigateTab(item.id)}
+                    className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 border transition-colors ${
+                      active
+                        ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-200'
+                        : 'bg-white/[0.03] border-white/10 text-zinc-400'
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5" />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Tier 2: Persistent Active Quote Trail Ribbon */}
+            <div className="border-t border-white/5 bg-[#080F0C]/90">
+              <div className="mx-auto max-w-7xl px-4 sm:px-6 py-2 flex items-center justify-between gap-4 overflow-x-auto no-scrollbar">
+                <div className="flex items-center gap-2 shrink-0">
+                  <Activity className="h-3.5 w-3.5 text-emerald-400" />
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                    Quote Trail
+                  </span>
                 </div>
 
-                <div className="flex shrink-0 items-center gap-2">
-                  {latestShareToken && (
-                    <button
-                      type="button"
-                      onClick={() => navigateTo('impact', latestShareToken)}
-                      className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-bold text-cream-50 hover:bg-white/25"
-                    >
-                      Open Passport
-                      <ArrowRight className="h-2.5 w-2.5" />
-                    </button>
-                  )}
+                <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                  {TRAIL_STAGES.map((stage, idx) => {
+                    const isCompleted = idx < currentStageIndex;
+                    const isCurrent = idx === currentStageIndex;
+                    return (
+                      <React.Fragment key={stage.id}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (stage.id === 'brief') {
+                              navigateTab('buyer');
+                              setExternalStep(1);
+                            } else if (stage.id === 'options') {
+                              navigateTab('buyer');
+                              setExternalStep(3);
+                            } else if (stage.id === 'customizer') {
+                              navigateTab('buyer');
+                              setExternalStep(4);
+                            } else if (stage.id === 'draft' || stage.id === 'released') {
+                              navigateTab('admin');
+                            } else if (stage.id === 'approved') {
+                              navigateTab('impact');
+                            }
+                          }}
+                          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium border transition-all ${
+                            isCurrent
+                              ? 'border-emerald-400/50 bg-emerald-500/15 text-emerald-200 shadow-[0_0_12px_-3px_rgba(16,185,129,0.5)]'
+                              : isCompleted
+                              ? 'border-emerald-500/20 bg-emerald-500/5 text-emerald-400'
+                              : 'border-white/5 bg-white/[0.02] text-zinc-500 hover:text-zinc-300'
+                          }`}
+                        >
+                          {isCompleted ? (
+                            <AnimatedCheckmark className="h-3 w-3 text-emerald-400" strokeWidth={2.8} />
+                          ) : (
+                            <span
+                              className={`h-1.5 w-1.5 rounded-full ${
+                                isCurrent ? 'bg-emerald-400 animate-pulse' : 'bg-zinc-600'
+                              }`}
+                            />
+                          )}
+                          <span className="whitespace-nowrap">{stage.label}</span>
+                        </button>
+                        {idx < TRAIL_STAGES.length - 1 && (
+                          <span
+                            className={`hidden sm:inline-block h-px w-3 ${
+                              isCompleted ? 'bg-emerald-500/50' : 'bg-white/10'
+                            }`}
+                          />
+                        )}
+                      </React.Fragment>
+                    );
+                  })}
+                </div>
+
+                {latestQuoteMeta?.quote_number && (
+                  <div className="hidden md:flex items-center gap-2 shrink-0">
+                    <span className="font-mono text-[11px] text-champagne-300 bg-champagne-500/10 border border-champagne-400/25 px-2.5 py-0.5 rounded-full">
+                      {latestQuoteMeta.quote_number} · {latestQuoteMeta.status}
+                    </span>
+                    {latestQuoteMeta.share_token && (
+                      <button
+                        type="button"
+                        onClick={() => handleOpenImpactPassport(latestQuoteMeta.share_token)}
+                        className="inline-flex items-center gap-1 text-[11px] text-emerald-300 hover:text-emerald-200"
+                      >
+                        Passport <ExternalLink className="h-3 w-3" />
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+          </header>
+
+          {/* Main Stage */}
+          <main className="flex-1">
+            {catalogError && (
+              <div className="mx-auto max-w-7xl px-4 sm:px-6 pt-6">
+                <div className="rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs text-rose-200 flex items-center justify-between gap-3">
+                  <span>API Warning: {catalogError}</span>
+                  <button
+                    type="button"
+                    onClick={() => loadWorkspaceData(true)}
+                    className="rounded-lg border border-rose-400/40 px-3 py-1 font-semibold hover:bg-rose-500/20"
+                  >
+                    Retry
+                  </button>
                 </div>
               </div>
+            )}
+
+            <StepSlideTransition stepKey={activeTab}>
+              {activeTab === 'buyer' && (
+                <BuyerFlow
+                  products={products}
+                  settings={settings}
+                  externalStep={externalStep}
+                  onExternalStepHandled={() => setExternalStep(null)}
+                  onStageChange={handleStageChange}
+                  onQuoteCreated={handleQuoteCreated}
+                  onOpenAdmin={() => navigateTab('admin')}
+                />
+              )}
+
+              {activeTab === 'catalog' && (
+                <Suspense fallback={<TabFallback />}>
+                  <CatalogExplorer
+                    products={products}
+                    settings={settings}
+                    brandingOptions={brandingOptions}
+                    loading={loading}
+                    catalogError={catalogError}
+                  />
+                </Suspense>
+              )}
+
+              {activeTab === 'artisan' && (
+                <Suspense fallback={<TabFallback />}>
+                  <ArtisanPortal onDataUpdated={() => loadWorkspaceData(true)} />
+                </Suspense>
+              )}
+
+              {activeTab === 'impact' && (
+                <Suspense fallback={<TabFallback />}>
+                  <ImpactPassport
+                    shareToken={activeShareToken}
+                    onQuoteApproved={handleQuoteApproved}
+                    onOpenToken={handleOpenImpactPassport}
+                    onStartBrief={() => {
+                      navigateTab('buyer');
+                      setExternalStep(1);
+                    }}
+                  />
+                </Suspense>
+              )}
+
+              {activeTab === 'admin' && (
+                <Suspense fallback={<TabFallback />}>
+                  <AdminPanel
+                    products={products}
+                    settings={settings}
+                    brandingOptions={brandingOptions}
+                    onDataUpdated={() => loadWorkspaceData(true)}
+                    onQuoteReleased={handleQuoteReleased}
+                    onOpenImpactPassport={handleOpenImpactPassport}
+                  />
+                </Suspense>
+              )}
+            </StepSlideTransition>
+          </main>
+
+          {/* Subtle Luxury Footer */}
+          <footer className="border-t border-white/10 bg-[#050807] py-6 mt-14">
+            <div className="mx-auto max-w-7xl px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-zinc-500">
+              <div className="flex items-center gap-2">
+                <span className="h-2 w-2 rounded-full bg-emerald-400" />
+                <span>
+                  <strong className="text-zinc-200">Kottravai CraftIQ</strong> · AI reads the brief; deterministic paise math guarantees every quote.
+                </span>
+              </div>
+              <div className="flex items-center gap-4 font-mono text-[11px] text-zinc-500">
+                <span>Tamil Nadu Artisan Clusters</span>
+                <span>·</span>
+                <span>ISAII INNOVEX &apos;26 (CS-04)</span>
+              </div>
+            </div>
+          </footer>
+        </ZAxisModalWrapper>
+
+        {/* Cmd+K Command Palette Overlay */}
+        <AnimatePresence>
+          {cmdOpen && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setCmdOpen(false)}
+              className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-start justify-center pt-20 px-4"
+            >
+              <motion.div
+                initial={{ opacity: 0, scale: 0.95, y: -12 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.96, y: -8 }}
+                transition={{ type: 'spring', stiffness: 400, damping: 30 }}
+                onClick={(e) => e.stopPropagation()}
+                className="w-full max-w-xl rounded-2xl border border-white/15 bg-[#0C1410]/95 shadow-2xl overflow-hidden"
+              >
+                <div className="flex items-center gap-3 px-4 py-3.5 border-b border-white/10">
+                  <Search className="h-4 w-4 text-emerald-400" />
+                  <input
+                    autoFocus
+                    type="text"
+                    value={cmdQuery}
+                    onChange={(e) => setCmdQuery(e.target.value)}
+                    placeholder="Jump to studio, catalog shelves, artisan clusters, or admin..."
+                    className="flex-1 bg-transparent text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setCmdOpen(false)}
+                    className="rounded-lg p-1 text-zinc-400 hover:text-white hover:bg-white/10"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+                <div className="max-h-80 overflow-y-auto p-2 space-y-1">
+                  {commandActions.length === 0 ? (
+                    <p className="px-3 py-6 text-center text-xs text-zinc-500">
+                      No matching commands.
+                    </p>
+                  ) : (
+                    commandActions.map((act) => (
+                      <button
+                        key={act.id}
+                        type="button"
+                        onClick={() => {
+                          act.run();
+                          setCmdOpen(false);
+                          setCmdQuery('');
+                        }}
+                        className="w-full flex items-center justify-between gap-3 rounded-xl px-3.5 py-2.5 text-left hover:bg-emerald-500/15 border border-transparent hover:border-emerald-400/25 transition-colors group"
+                      >
+                        <div>
+                          <span className="text-[10px] font-mono uppercase tracking-wider text-emerald-400">
+                            {act.group}
+                          </span>
+                          <p className="text-sm font-medium text-zinc-100 group-hover:text-white">
+                            {act.label}
+                          </p>
+                          <p className="text-xs text-zinc-400">{act.hint}</p>
+                        </div>
+                        <ArrowRight className="h-4 w-4 text-zinc-500 group-hover:text-emerald-300 group-hover:translate-x-0.5 transition-all" />
+                      </button>
+                    ))
+                  )}
+                </div>
+              </motion.div>
             </motion.div>
           )}
         </AnimatePresence>
-      </header>
 
-      {/* LIVE CLOUD TELEMETRY DRAWER */}
-      <AnimatePresence>
-        {statusDrawerOpen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={() => setStatusDrawerOpen(false)}
-            className="fixed inset-0 z-50 flex justify-end bg-bark-950/35 backdrop-blur-sm"
-          >
-            <motion.aside
-              initial={{ x: '100%' }}
-              animate={{ x: 0 }}
-              exit={{ x: '100%' }}
-              transition={{ type: 'spring', stiffness: 320, damping: 32 }}
-              onClick={(e) => e.stopPropagation()}
-              className="flex h-full w-full max-w-sm flex-col justify-between bg-white p-6 shadow-2xl"
+        {/* Cloud Telemetry Status Drawer */}
+        <AnimatePresence>
+          {statusDrawerOpen && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setStatusDrawerOpen(false)}
+              className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex justify-end"
             >
-              <div>
-                <div className="flex items-center justify-between border-b border-stone-200 pb-4">
+              <motion.div
+                initial={{ x: '100%' }}
+                animate={{ x: 0 }}
+                exit={{ x: '100%' }}
+                transition={{ type: 'spring', stiffness: 360, damping: 32 }}
+                onClick={(e) => e.stopPropagation()}
+                className="w-full max-w-md h-full border-l border-white/15 bg-[#0A110E] p-6 overflow-y-auto space-y-6"
+              >
+                <div className="flex items-center justify-between">
                   <div>
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-terracotta-600">
+                    <span className="text-[11px] font-mono uppercase tracking-wider text-emerald-400">
                       Infrastructure Telemetry
                     </span>
-                    <h3 className="font-display text-xl font-bold text-bark-900">
-                      Live System Diagnostics
+                    <h3 className="font-display text-xl font-bold text-white">
+                      Cloud &amp; Engine Status
                     </h3>
                   </div>
                   <button
                     type="button"
                     onClick={() => setStatusDrawerOpen(false)}
-                    className="rounded-lg p-1.5 text-bark-700 hover:bg-cream-100"
+                    className="rounded-xl p-2 bg-white/5 hover:bg-white/10 text-zinc-300"
                   >
-                    <X className="h-5 w-5" />
+                    <X className="h-4 w-4" />
                   </button>
                 </div>
 
-                <div className="mt-5 space-y-3 text-xs">
-                  <div className="flex items-center justify-between rounded-xl border border-stone-200 bg-cream-50/70 p-3.5">
-                    <span className="inline-flex items-center gap-2 font-semibold text-bark-800">
-                      <Database className="h-4 w-4 text-forest-700" />
-                      MongoDB Atlas
-                    </span>
+                <div className="space-y-3">
+                  <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <Database className="h-5 w-5 text-emerald-400" />
+                      <div>
+                        <p className="text-sm font-semibold text-white">MongoDB Atlas</p>
+                        <p className="text-xs text-zinc-400 font-mono">
+                          {health?.mongodb?.dbName || 'kottravai_gifting'}
+                        </p>
+                      </div>
+                    </div>
                     <span
-                      className={`font-mono font-bold ${
-                        isHealthy ? 'text-emerald-700' : 'text-terracotta-600'
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                        mongoOk
+                          ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-400/30'
+                          : 'bg-rose-500/15 text-rose-300 border border-rose-400/30'
                       }`}
                     >
-                      {health?.mongodb?.state || (healthError ? 'error' : 'checking')}
+                      <CheckCircle2 className="h-3 w-3" />
+                      {mongoOk ? 'Connected' : 'Disconnected'}
                     </span>
                   </div>
 
-                  <div className="flex items-center justify-between rounded-xl border border-stone-200 bg-cream-50/70 p-3.5">
-                    <span className="inline-flex items-center gap-2 font-semibold text-bark-800">
-                      <HardDrive className="h-4 w-4 text-terracotta-600" />
-                      Object Storage
-                    </span>
-                    <span className="font-mono font-bold text-bark-900">
-                      {health?.storage?.mode === 's3' ? 'AWS S3 (Signed URLs)' : 'Local Disk'}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center justify-between rounded-xl border border-stone-200 bg-cream-50/70 p-3.5">
-                    <span className="inline-flex items-center gap-2 font-semibold text-bark-800">
-                      <Factory className="h-4 w-4 text-forest-700" />
-                      Artisan Network
-                    </span>
-                    <span className="font-mono font-bold text-forest-800">
-                      {totalArtisanGroups} TN Collectives · {products.length} SKUs
+                  <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <HardDrive className="h-5 w-5 text-champagne-400" />
+                      <div>
+                        <p className="text-sm font-semibold text-white">Object Storage</p>
+                        <p className="text-xs text-zinc-400 font-mono">
+                          {s3Mode ? 'AWS S3 (On-Demand Pre-Signed)' : 'Local /uploads Fallback'}
+                        </p>
+                      </div>
+                    </div>
+                    <span className="rounded-full px-2.5 py-1 text-[11px] font-semibold bg-champagne-500/15 text-champagne-300 border border-champagne-400/30 uppercase">
+                      {health?.storage?.mode || 'local'}
                     </span>
                   </div>
 
-                  <div className="rounded-xl border border-forest-600/20 bg-forest-50 p-3.5 text-[11px] text-forest-900">
-                    <strong>GST Engine Mode:</strong>{' '}
-                    <span className="font-mono uppercase">{settings?.gst_mode || 'bundled'}</span> ·
-                    Seller State: <strong>{settings?.seller_state || 'Tamil Nadu'}</strong>
+                  <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <Cpu className="h-5 w-5 text-emerald-400" />
+                      <div>
+                        <p className="text-sm font-semibold text-white">Deterministic Solver</p>
+                        <p className="text-xs text-zinc-400">
+                          Integer-paise GST, Capacity &amp; Split Engine
+                        </p>
+                      </div>
+                    </div>
+                    <span className="font-mono text-xs text-emerald-300">
+                      {products.length} SKUs
+                    </span>
                   </div>
-
-                  {healthError && (
-                    <p className="rounded-xl bg-terracotta-50 p-3 text-xs font-semibold text-terracotta-700">
-                      {healthError}
-                    </p>
-                  )}
                 </div>
-              </div>
 
-              <button
-                type="button"
-                onClick={loadDashboard}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-forest-800 py-2.5 text-xs font-bold text-cream-50 hover:bg-forest-900"
-              >
-                <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-                Refresh Live Telemetry
-              </button>
-            </motion.aside>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* COMMAND PALETTE (Cmd+K / Ctrl+K) */}
-      <AnimatePresence>
-        {cmdOpen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={() => setCmdOpen(false)}
-            className="fixed inset-0 z-50 flex items-start justify-center bg-bark-950/45 p-4 pt-20 backdrop-blur-sm"
-          >
-            <motion.div
-              initial={{ opacity: 0, scale: 0.96, y: -12 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.96, y: -10 }}
-              onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-lg overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-2xl"
-            >
-              <div className="flex items-center gap-2.5 border-b border-stone-200 px-4 py-3">
-                <Search className="h-4 w-4 text-terracotta-600" />
-                <input
-                  autoFocus
-                  type="text"
-                  value={cmdQuery}
-                  onChange={(e) => setCmdQuery(e.target.value)}
-                  placeholder="Jump to workspace view or search 25 artisan SKUs..."
-                  className="flex-1 text-sm text-bark-900 placeholder:text-bark-700/55 focus:outline-none"
-                />
                 <button
                   type="button"
-                  onClick={() => setCmdOpen(false)}
-                  className="rounded-md bg-cream-100 px-2 py-0.5 font-mono text-[10px] font-semibold text-bark-700"
+                  onClick={() => loadWorkspaceData(true)}
+                  disabled={refreshing}
+                  className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-obsidian-950 font-semibold py-2.5 text-sm transition-colors disabled:opacity-60"
                 >
-                  ESC
+                  <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
+                  {refreshing ? 'Refreshing Telemetry...' : 'Refresh Live Telemetry'}
                 </button>
-              </div>
-              <div className="max-h-80 overflow-y-auto p-2">
-                {cmdMatches.map((entry) => (
-                  <button
-                    key={`${entry.type}-${entry.id}`}
-                    type="button"
-                    onClick={entry.action}
-                    className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left transition hover:bg-cream-100"
-                  >
-                    <div>
-                      <div className="text-xs font-bold text-bark-900">{entry.title}</div>
-                      <div className="text-[11px] text-bark-700">{entry.subtitle}</div>
-                    </div>
-                    <ArrowRight className="h-3.5 w-3.5 text-terracotta-600" />
-                  </button>
-                ))}
-              </div>
+              </motion.div>
             </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-        <StepSlideTransition stepKey={`view-${activeView}`}>
-          {activeView === 'buyer' && (
-            <BuyerFlow
-              products={products}
-              settings={settings}
-              externalStep={buyerExternalStep}
-              onExternalStepHandled={() => setBuyerExternalStep(null)}
-              onStageChange={(stage, meta) => updateTrail(stage, meta)}
-              onQuoteCreated={(q) => {
-                updateTrail('draft', {
-                  quoteNumber: q.quote_number,
-                  shareToken: q.share_token,
-                });
-              }}
-              onOpenAdmin={() => navigateTo('admin')}
-            />
           )}
-
-          {activeView === 'catalog' && (
-            <CatalogExplorer
-              products={products}
-              settings={settings}
-              brandingOptions={brandingOptions}
-              loading={loading}
-              catalogError={catalogError}
-            />
-          )}
-
-          {activeView === 'artisans' && (
-            <Suspense
-              fallback={
-                <div className="rounded-2xl border border-stone-200 bg-white p-10 text-center text-xs font-semibold text-bark-700">
-                  Loading Tamil Nadu Artisan Hub...
-                </div>
-              }
-            >
-              <ArtisanPortal onDataUpdated={loadDashboard} />
-            </Suspense>
-          )}
-
-          {activeView === 'admin' && (
-            <Suspense
-              fallback={
-                <div className="rounded-2xl border border-stone-200 bg-white p-10 text-center text-xs font-semibold text-bark-700">
-                  Loading Kottravai Admin Gatekeeper...
-                </div>
-              }
-            >
-              <AdminPanel
-                products={products}
-                settings={settings}
-                brandingOptions={brandingOptions}
-                onDataUpdated={loadDashboard}
-                onQuoteReleased={(q) =>
-                  updateTrail('released', {
-                    quoteNumber: q.quote_number,
-                    shareToken: q.share_token,
-                  })
-                }
-                onOpenImpactPassport={(token) => navigateTo('impact', token)}
-              />
-            </Suspense>
-          )}
-
-          {activeView === 'impact' && (
-            <Suspense
-              fallback={
-                <div className="rounded-2xl border border-stone-200 bg-white p-10 text-center text-xs font-semibold text-bark-700">
-                  Loading Artisan Impact Passport...
-                </div>
-              }
-            >
-              <ImpactPassport
-                shareToken={impactQuoteId}
-                onQuoteApproved={(q) =>
-                  updateTrail('approved', {
-                    quoteNumber: q.quote_number,
-                    shareToken: q.share_token,
-                  })
-                }
-                onOpenToken={(token) => navigateTo('impact', token)}
-                onStartBrief={() => navigateTo('buyer')}
-              />
-            </Suspense>
-          )}
-        </StepSlideTransition>
-      </main>
-    </div>
+        </AnimatePresence>
+      </div>
+    </MotionConfig>
   );
 }

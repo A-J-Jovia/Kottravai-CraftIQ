@@ -2,45 +2,150 @@
 @tailwind components;
 @tailwind utilities;
 
-body {
-  background-color: #faf5ec;
-  background-image:
-    radial-gradient(at 14% 8%, rgba(196, 92, 62, 0.07) 0px, transparent 42%),
-    radial-gradient(at 88% 12%, rgba(27, 69, 52, 0.08) 0px, transparent 45%),
-    repeating-linear-gradient(
-      0deg,
-      rgba(53, 41, 34, 0.015) 0px,
-      rgba(53, 41, 34, 0.015) 1px,
-      transparent 1px,
-      transparent 16px
-    ),
-    repeating-linear-gradient(
-      90deg,
-      rgba(53, 41, 34, 0.012) 0px,
-      rgba(53, 41, 34, 0.012) 1px,
-      transparent 1px,
-      transparent 16px
-    );
-  color: #231a15;
-  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+@layer base {
+  body {
+    background-color: #060a08;
+    background-image:
+      radial-gradient(at 15% 6%, rgba(16, 185, 129, 0.14) 0px, transparent 42%),
+      radial-gradient(at 88% 12%, rgba(229, 181, 103, 0.11) 0px, transparent 40%),
+      radial-gradient(at 50% 90%, rgba(5, 150, 105, 0.09) 0px, transparent 50%),
+      repeating-linear-gradient(
+        0deg,
+        rgba(255, 255, 255, 0.015) 0px,
+        rgba(255, 255, 255, 0.015) 1px,
+        transparent 1px,
+        transparent 28px
+      ),
+      repeating-linear-gradient(
+        90deg,
+        rgba(255, 255, 255, 0.012) 0px,
+        rgba(255, 255, 255, 0.012) 1px,
+        transparent 1px,
+        transparent 28px
+      );
+    color: #f4f4f5;
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    color-scheme: dark;
+  }
+
+  select option {
+    background-color: #0b120f;
+    color: #f4f4f5;
+  }
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
-.glass-surface {
-  background: rgba(255, 255, 255, 0.86);
+/* Obsidian Glass Surfaces */
+.glass-obsidian {
+  background: rgba(15, 23, 20, 0.78);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.glass-obsidian-strong {
+  background: rgba(10, 16, 13, 0.9);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+}
+
+/* Rotating Conic Gradient Border Beam */
+@property --beam-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes spin-beam {
+  0% {
+    --beam-angle: 0deg;
+  }
+  100% {
+    --beam-angle: 360deg;
+  }
+}
+
+.conic-beam {
+  position: relative;
+  border-radius: 1.25rem;
+  padding: 1.5px;
+  background: conic-gradient(
+    from var(--beam-angle),
+    rgba(255, 255, 255, 0.08) 0deg,
+    rgba(16, 185, 129, 0.9) 65deg,
+    rgba(229, 181, 103, 0.95) 110deg,
+    rgba(255, 255, 255, 0.08) 170deg,
+    rgba(255, 255, 255, 0.08) 360deg
+  );
+  animation: spin-beam 4.5s linear infinite;
+}
+
+/* Fallback subtle pulse for browsers without @property */
+@supports not (background: conic-gradient(from var(--beam-angle), red, blue)) {
+  .conic-beam {
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.55), rgba(229, 181, 103, 0.55));
+  }
+}
+
+/* Cursor-tracked Spotlight Card */
+.spotlight-card {
+  position: relative;
+  background: rgba(15, 23, 20, 0.78);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
 }
 
-.glass-linen {
-  background: rgba(253, 251, 247, 0.88);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+.spotlight-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+  background: radial-gradient(
+    420px circle at var(--mouse-x, 50%) var(--mouse-y, 50%),
+    rgba(16, 185, 129, 0.16),
+    transparent 70%
+  );
+  z-index: 1;
 }
 
+.spotlight-card:hover::before {
+  opacity: 1;
+}
+
+/* Diagonal Specular Light Glint Sweep */
+.glint-sweep {
+  position: relative;
+  overflow: hidden;
+}
+
+.glint-sweep::after {
+  content: '';
+  position: absolute;
+  inset: -40% auto -40% -80%;
+  width: 48%;
+  transform: skewX(-22deg);
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.16),
+    rgba(229, 181, 103, 0.14),
+    transparent
+  );
+  transition: left 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+  z-index: 2;
+}
+
+.glint-sweep:hover::after {
+  left: 140%;
+}
+
+/* Laser AI Scan & Skeleton Shimmer */
 @keyframes scan-beam {
   0% {
     transform: translateX(-100%);
@@ -51,7 +156,7 @@ body {
 }
 
 .animate-scan-beam {
-  animation: scan-beam 1.4s ease-in-out infinite;
+  animation: scan-beam 1.35s ease-in-out infinite;
 }
 
 @keyframes shimmer-slide {
@@ -64,7 +169,16 @@ body {
 }
 
 .animate-shimmer {
-  background: linear-gradient(90deg, #f2e8d8 25%, #fdfbf7 50%, #f2e8d8 75%);
+  background: linear-gradient(90deg, #0f1814 25%, #1a2a23 50%, #0f1814 75%);
   background-size: 200% 100%;
   animation: shimmer-slide 1.5s infinite linear;
+}
+
+/* Hide scrollbars cleanly for horizontal Netflix snap shelves */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
