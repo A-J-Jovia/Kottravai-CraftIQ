@@ -16,7 +16,8 @@ import {
   Wand2,
 } from 'lucide-react';
 import { formatINR } from './CatalogExplorer';
-import { AnimatedNumber, StaggerCard, StaggerGrid } from './MotionPrimitives';
+import { AnimatedNumber, MagneticButton, StaggerCard, StaggerGrid } from './MotionPrimitives';
+import { useToast } from './ToastProvider';
 import { apiUrl } from '../utils/api';
 
 const SAMPLE_CERTIFICATE_QUOTE = {
@@ -86,8 +87,15 @@ const SAMPLE_CERTIFICATE_QUOTE = {
   ],
 };
 
-export default function ImpactPassport({ shareToken = null, onOpenToken, onStartBrief }) {
+export default function ImpactPassport({
+  shareToken = null,
+  onQuoteApproved,
+  onOpenToken,
+  onStartBrief,
+}) {
+  const { addToast } = useToast();
   const [quote, setQuote] = useState(null);
+  const [justApprovedBurst, setJustApprovedBurst] = useState(false);
   const [tokenInput, setTokenInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -167,6 +175,21 @@ export default function ImpactPassport({ shareToken = null, onOpenToken, onStart
       if (!res.ok) throw new Error(data.error || 'Action failed');
       setQuote((prev) => ({ ...prev, ...data.quote }));
       setShowRevisionBox(false);
+      if (action === 'Approved') {
+        setJustApprovedBurst(true);
+        if (onQuoteApproved) onQuoteApproved(data.quote);
+        addToast({
+          title: 'Order Approved & Stock Reserved',
+          message: `${data.quote.quote_number} inventory locked atomically.`,
+          variant: 'success',
+        });
+      } else {
+        addToast({
+          title: 'Revision Request Sent',
+          message: 'Kottravai Admin notified.',
+          variant: 'warning',
+        });
+      }
       setActionMessage(
         action === 'Approved'
           ? 'Quote Approved! Kottravai operations can now advance PO & production milestones.'
@@ -250,8 +273,33 @@ export default function ImpactPassport({ shareToken = null, onOpenToken, onStart
         </div>
       )}
 
-      {/* Passport Hero */}
-      <section className="relative overflow-hidden rounded-2xl border border-forest-600/25 bg-gradient-to-br from-emerald-950 via-forest-800 to-forest-700 p-6 text-cream-50 shadow-md">
+      {/* Certificate-Grade Parchment Passport Hero */}
+      <section className="relative overflow-hidden rounded-3xl border-4 border-double border-gold-400/55 bg-gradient-to-br from-emerald-950 via-forest-800 to-forest-900 p-6 text-cream-50 shadow-telemetry sm:p-7">
+        {justApprovedBurst && (
+          <div className="pointer-events-none absolute inset-0 overflow-hidden">
+            {Array.from({ length: 14 }).map((_, i) => (
+              <motion.span
+                key={i}
+                initial={{
+                  x: '50%',
+                  y: '35%',
+                  scale: 0,
+                  opacity: 1,
+                }}
+                animate={{
+                  x: `${10 + ((i * 37) % 80)}%`,
+                  y: `${5 + ((i * 53) % 85)}%`,
+                  scale: [0, 1.3, 0.8],
+                  opacity: [1, 1, 0],
+                }}
+                transition={{ duration: 1.4, delay: i * 0.03, ease: 'easeOut' }}
+                className={`absolute h-2.5 w-2.5 rounded-full ${
+                  i % 3 === 0 ? 'bg-gold-400' : i % 3 === 1 ? 'bg-emerald-300' : 'bg-terracotta-400'
+                }`}
+              />
+            ))}
+          </div>
+        )}
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div>
             <div className="flex flex-wrap items-center gap-2">
@@ -277,7 +325,7 @@ export default function ImpactPassport({ shareToken = null, onOpenToken, onStart
                 </button>
               )}
             </div>
-            <h2 className="mt-2.5 text-2xl font-extrabold sm:text-3xl">
+            <h2 className="mt-2.5 font-display text-2xl font-extrabold sm:text-3xl">
               {activeQuote.client_name} ·{' '}
               <span className="font-mono">{activeQuote.quote_number}</span> (v
               {activeQuote.version || 1})
@@ -290,12 +338,14 @@ export default function ImpactPassport({ shareToken = null, onOpenToken, onStart
           <div className="flex items-center gap-3">
             {isApproved && (
               <motion.div
-                initial={{ scale: 1.5, opacity: 0, rotate: -12 }}
-                animate={{ scale: 1, opacity: 1, rotate: -4 }}
-                transition={{ type: 'spring', stiffness: 320, damping: 18 }}
-                className="rounded-xl border-2 border-emerald-300 bg-emerald-500/20 px-3.5 py-2 text-center font-mono text-xs font-extrabold uppercase tracking-wider text-emerald-100"
+                initial={{ scale: 2.2, opacity: 0, rotate: -18 }}
+                animate={{ scale: 1, opacity: 1, rotate: -6 }}
+                transition={{ type: 'spring', stiffness: 280, damping: 16 }}
+                className="flex h-20 w-20 shrink-0 flex-col items-center justify-center rounded-full border-4 border-double border-gold-400 bg-terracotta-600/90 text-center font-mono text-[9px] font-extrabold uppercase tracking-wider text-gold-100 shadow-lg"
               >
-                CLIENT APPROVED
+                <span>KOTTRAVAI</span>
+                <span className="text-[11px] text-white">APPROVED</span>
+                <span>SEALED</span>
               </motion.div>
             )}
 
@@ -313,47 +363,98 @@ export default function ImpactPassport({ shareToken = null, onOpenToken, onStart
           </div>
         </div>
 
-        {/* Animated ESG Impact Strip */}
+        {/* Animated Circular SVG ESG Impact Rings */}
         <div className="mt-5 grid gap-3 sm:grid-cols-3">
-          <div className="rounded-xl bg-white/10 p-3.5 backdrop-blur-sm">
-            <div className="flex items-center gap-1.5 text-xs text-emerald-100">
-              <Leaf className="h-4 w-4" />
-              Estimated Plastic Avoided
+          <div className="flex items-center gap-3.5 rounded-2xl bg-white/10 p-3.5 backdrop-blur-sm">
+            <svg viewBox="0 0 44 44" className="h-12 w-12 shrink-0 -rotate-90">
+              <circle cx="22" cy="22" r="18" fill="none" stroke="rgba(255,255,255,0.16)" strokeWidth="4" />
+              <motion.circle
+                cx="22"
+                cy="22"
+                r="18"
+                fill="none"
+                stroke="#34D399"
+                strokeWidth="4"
+                strokeLinecap="round"
+                strokeDasharray="113"
+                initial={{ strokeDashoffset: 113 }}
+                animate={{ strokeDashoffset: 18 }}
+                transition={{ duration: 0.9, ease: 'easeOut' }}
+              />
+            </svg>
+            <div>
+              <div className="flex items-center gap-1 text-[11px] text-emerald-100">
+                <Leaf className="h-3.5 w-3.5" />
+                Plastic Avoided (Est.)
+              </div>
+              <div className="font-mono text-xl font-extrabold">
+                <AnimatedNumber
+                  value={impact.total_plastic_avoided_kg || 0}
+                  format={(v) => v.toFixed(1)}
+                />{' '}
+                kg
+              </div>
             </div>
-            <div className="mt-1 font-mono text-2xl font-extrabold">
-              <AnimatedNumber
-                value={impact.total_plastic_avoided_kg || 0}
-                format={(v) => v.toFixed(1)}
-              />{' '}
-              kg
-            </div>
-            <div className="text-[10px] text-emerald-100/80">Estimated from catalog benchmarks</div>
           </div>
-          <div className="rounded-xl bg-white/10 p-3.5 backdrop-blur-sm">
-            <div className="flex items-center gap-1.5 text-xs text-emerald-100">
-              <Award className="h-4 w-4" />
-              Estimated Artisan Hours Funded
-            </div>
-            <div className="mt-1 font-mono text-2xl font-extrabold">
-              <AnimatedNumber
-                value={impact.total_artisan_hours || 0}
-                format={(v) => Math.round(v).toLocaleString('en-IN')}
-              />{' '}
-              hrs
-            </div>
-            <div className="text-[10px] text-emerald-100/80">
-              Across {artisanStories.length} Tamil Nadu artisan group(s)
+
+          <div className="flex items-center gap-3.5 rounded-2xl bg-white/10 p-3.5 backdrop-blur-sm">
+            <svg viewBox="0 0 44 44" className="h-12 w-12 shrink-0 -rotate-90">
+              <circle cx="22" cy="22" r="18" fill="none" stroke="rgba(255,255,255,0.16)" strokeWidth="4" />
+              <motion.circle
+                cx="22"
+                cy="22"
+                r="18"
+                fill="none"
+                stroke="#E2B45A"
+                strokeWidth="4"
+                strokeLinecap="round"
+                strokeDasharray="113"
+                initial={{ strokeDashoffset: 113 }}
+                animate={{ strokeDashoffset: 14 }}
+                transition={{ duration: 0.9, delay: 0.1, ease: 'easeOut' }}
+              />
+            </svg>
+            <div>
+              <div className="flex items-center gap-1 text-[11px] text-emerald-100">
+                <Award className="h-3.5 w-3.5" />
+                Artisan Hours (Est.)
+              </div>
+              <div className="font-mono text-xl font-extrabold">
+                <AnimatedNumber
+                  value={impact.total_artisan_hours || 0}
+                  format={(v) => Math.round(v).toLocaleString('en-IN')}
+                />{' '}
+                hrs
+              </div>
             </div>
           </div>
-          <div className="rounded-xl bg-white/10 p-3.5 backdrop-blur-sm">
-            <div className="flex items-center gap-1.5 text-xs text-emerald-100">
-              <Clock className="h-4 w-4" />
-              Production &amp; Delivery Schedule
+
+          <div className="flex items-center gap-3.5 rounded-2xl bg-white/10 p-3.5 backdrop-blur-sm">
+            <svg viewBox="0 0 44 44" className="h-12 w-12 shrink-0 -rotate-90">
+              <circle cx="22" cy="22" r="18" fill="none" stroke="rgba(255,255,255,0.16)" strokeWidth="4" />
+              <motion.circle
+                cx="22"
+                cy="22"
+                r="18"
+                fill="none"
+                stroke="#F9E1D8"
+                strokeWidth="4"
+                strokeLinecap="round"
+                strokeDasharray="113"
+                initial={{ strokeDashoffset: 113 }}
+                animate={{ strokeDashoffset: 28 }}
+                transition={{ duration: 0.9, delay: 0.2, ease: 'easeOut' }}
+              />
+            </svg>
+            <div>
+              <div className="flex items-center gap-1 text-[11px] text-emerald-100">
+                <Clock className="h-3.5 w-3.5" />
+                Delivery Schedule
+              </div>
+              <div className="font-mono text-xl font-extrabold">
+                {delivery.total_working_days || 0} working days
+              </div>
             </div>
-            <div className="mt-1 font-mono text-2xl font-extrabold">
-              {delivery.total_working_days || 0} working days
-            </div>
-            <div className="text-[10px] text-emerald-100/80">Working days (excl. Sundays &amp; holidays)</div>
           </div>
         </div>
       </section>
@@ -530,17 +631,15 @@ export default function ImpactPassport({ shareToken = null, onOpenToken, onStart
             </div>
           ) : canClientAct ? (
             <div className="mt-4 space-y-3">
-              <motion.button
+              <MagneticButton
                 type="button"
-                whileHover={{ scale: 1.01 }}
-                whileTap={{ scale: 0.98 }}
                 disabled={submittingAction}
                 onClick={() => handleClientAction('Approved')}
                 className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-forest-800 px-4 py-3 text-sm font-bold text-cream-50 shadow-sm hover:bg-forest-900"
               >
                 <CheckCircle2 className="h-4 w-4" />
                 Approve Quote for PO &amp; Production
-              </motion.button>
+              </MagneticButton>
 
               <button
                 type="button"

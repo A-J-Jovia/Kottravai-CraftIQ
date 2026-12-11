@@ -13,6 +13,7 @@ import {
   PackagePlus,
   RefreshCw,
   Save,
+  Search,
   Settings as SettingsIcon,
   ShieldCheck,
   SlidersHorizontal,
@@ -22,6 +23,7 @@ import {
 } from 'lucide-react';
 import { formatINR, formatRupeesExact } from './CatalogExplorer';
 import { AnimatedNumber } from './MotionPrimitives';
+import { useToast } from './ToastProvider';
 import { apiUrl } from '../utils/api';
 
 const ORDER_MILESTONES = [
@@ -49,8 +51,10 @@ export default function AdminPanel({
   settings = null,
   brandingOptions = [],
   onDataUpdated,
+  onQuoteReleased,
   onOpenImpactPassport,
 }) {
+  const { addToast } = useToast();
   const [adminToken, setAdminToken] = useState(
     () => sessionStorage.getItem('kottravai_admin_token') || ''
   );
@@ -60,6 +64,8 @@ export default function AdminPanel({
 
   const [activeTab, setActiveTab] = useState('quotes');
   const [quotes, setQuotes] = useState([]);
+  const [quoteStatusFilter, setQuoteStatusFilter] = useState('All');
+  const [quoteSearch, setQuoteSearch] = useState('');
   const [loadingQuotes, setLoadingQuotes] = useState(false);
   const [selectedQuoteId, setSelectedQuoteId] = useState(null);
 
@@ -319,6 +325,12 @@ export default function AdminPanel({
       setQuoteNotice(
         `Quote ${data.quote.quote_number} v${data.quote.version} Released & PDF generated!`
       );
+      addToast({
+        title: `Quote ${data.quote.quote_number} Released`,
+        message: 'Formal Proforma ₹ PDF uploaded to S3 & ready for client approval.',
+        variant: 'success',
+      });
+      if (onQuoteReleased) onQuoteReleased(data.quote);
       await fetchQuotes();
       selectQuote(data.quote);
       if (onDataUpdated) onDataUpdated();
@@ -764,15 +776,54 @@ export default function AdminPanel({
       </div>
 
       {/* TAB 1: QUOTE REVIEW & BULK ORDER TRACKER */}
-      {activeTab === 'quotes' && (
+      {activeTab === 'quotes' && (() => {
+        const filteredQuotes = quotes.filter((q) => {
+          if (quoteStatusFilter !== 'All' && q.status !== quoteStatusFilter) return false;
+          const s = quoteSearch.trim().toLowerCase();
+          if (!s) return true;
+          return (
+            q.quote_number.toLowerCase().includes(s) ||
+            (q.client_name || '').toLowerCase().includes(s)
+          );
+        });
+        return (
         <div className="grid gap-6 lg:grid-cols-12">
-          <div className="space-y-2.5 lg:col-span-4">
-            {quotes.length === 0 ? (
+          <div className="space-y-3 lg:col-span-4">
+            <div className="space-y-2 rounded-2xl border border-stone-200 bg-white p-3 shadow-sm">
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-bark-700" />
+                <input
+                  type="text"
+                  value={quoteSearch}
+                  onChange={(e) => setQuoteSearch(e.target.value)}
+                  placeholder="Filter by KT# or client..."
+                  className="w-full rounded-xl border border-stone-200 bg-cream-50/50 py-1.5 pl-8 pr-2.5 text-xs focus:border-forest-600 focus:outline-none"
+                />
+              </div>
+              <div className="flex flex-wrap gap-1">
+                {['All', 'Draft', 'Released', 'Approved', 'In Production', 'Cancelled'].map((st) => (
+                  <button
+                    key={st}
+                    type="button"
+                    onClick={() => setQuoteStatusFilter(st)}
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold transition ${
+                      quoteStatusFilter === st
+                        ? 'bg-forest-800 text-cream-50'
+                        : 'bg-cream-100 text-bark-800 hover:bg-cream-200'
+                    }`}
+                  >
+                    {st}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {filteredQuotes.length === 0 ? (
               <div className="rounded-2xl border border-stone-200 bg-white p-6 text-center text-xs text-bark-700">
-                No quotes saved yet. Build and save a Draft quote from Buyer Studio first.
+                No matching quotes in queue.
               </div>
             ) : (
-              quotes.map((q) => {
+              filteredQuotes.map((q) => {
                 const isSelected = q._id === selectedQuoteId;
                 return (
                   <button
@@ -961,6 +1012,46 @@ export default function AdminPanel({
                   </div>
                 </div>
 
+                {/* Gatekeeper Validation LEDs */}
+                <div className="grid grid-cols-2 gap-2 rounded-xl border border-stone-200 bg-cream-50/80 p-3 text-[11px] sm:grid-cols-4">
+                  {[
+                    {
+                      label: 'Gatekeeper Status',
+                      ok: releaseBlockedReasons.length === 0,
+                      text: releaseBlockedReasons.length === 0 ? 'Ready' : 'Blocked',
+                    },
+                    {
+                      label: 'GST Split',
+                      ok: true,
+                      text: selectedQuote.pricing_breakdown?.tax_split?.type || 'IGST',
+                    },
+                    {
+                      label: 'Box Units',
+                      ok: (selectedQuote.items?.length || 0) <= (settings?.box_max_items || 4),
+                      text: `${selectedQuote.items?.length || 0}/${settings?.box_max_items || 4} SKUs`,
+                    },
+                    {
+                      label: 'Stock Lock',
+                      ok: selectedQuote.stock_reserved || selectedQuote.status === 'Draft' || selectedQuote.status === 'Released',
+                      text: selectedQuote.stock_reserved ? 'Atomic Locked' : 'Pending PO',
+                    },
+                  ].map((led) => (
+                    <div key={led.label} className="flex items-center gap-2 rounded-lg bg-white px-2.5 py-1.5 ring-1 ring-stone-200/80">
+                      <span
+                        className={`h-2 w-2 shrink-0 rounded-full ${
+                          led.ok ? 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.65)]' : 'bg-terracotta-600'
+                        }`}
+                      />
+                      <div className="min-w-0">
+                        <div className="text-[9.5px] text-bark-700">{led.label}</div>
+                        <div className="truncate font-mono text-[10.5px] font-bold text-bark-900">
+                          {led.text}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
                 {/* Totals Snapshot */}
                 <div className="grid grid-cols-2 gap-3 rounded-xl bg-cream-50 p-3.5 text-xs ring-1 ring-stone-200 sm:grid-cols-4">
                   <div>
@@ -1147,7 +1238,8 @@ export default function AdminPanel({
             )}
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* TAB 2: CATALOG & GLOBAL GST SETTINGS */}
       {activeTab === 'catalog' && (
@@ -1456,7 +1548,7 @@ export default function AdminPanel({
             </form>
           )}
 
-          <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-white shadow-sm">
+          <div className="hidden overflow-x-auto rounded-2xl border border-stone-200 bg-white shadow-sm md:block">
             <table className="min-w-full divide-y divide-stone-200 text-xs">
               <thead className="bg-cream-100 text-left font-bold text-bark-900">
                 <tr>
@@ -1612,6 +1704,77 @@ export default function AdminPanel({
                 })}
               </tbody>
             </table>
+          </div>
+
+          {/* Mobile Responsive Product Cards */}
+          <div className="space-y-3 md:hidden">
+            {products.map((p) => {
+              const d = productDrafts[p._id] || {};
+              return (
+                <div key={p._id} className="rounded-2xl border border-stone-200 bg-white p-4 text-xs shadow-sm">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="font-bold text-bark-900">{p.name}</div>
+                      <div className="text-[11px] text-bark-700">
+                        {p.category} · {p.artisan_group}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={savingProductId === p._id}
+                      onClick={() => handleSaveProduct(p._id)}
+                      className="rounded-lg bg-forest-800 px-3 py-1.5 text-[11px] font-bold text-cream-50"
+                    >
+                      {savingProductId === p._id ? '...' : 'Save'}
+                    </button>
+                  </div>
+                  <div className="mt-3 grid grid-cols-3 gap-2">
+                    <label>
+                      <span className="text-[10px] text-bark-700">Price ₹</span>
+                      <input
+                        type="number"
+                        value={d.price_rupees ?? ''}
+                        onChange={(e) =>
+                          setProductDrafts((prev) => ({
+                            ...prev,
+                            [p._id]: { ...prev[p._id], price_rupees: e.target.value },
+                          }))
+                        }
+                        className="w-full rounded-lg border border-stone-200 px-2 py-1 font-mono font-bold"
+                      />
+                    </label>
+                    <label>
+                      <span className="text-[10px] text-bark-700">Stock</span>
+                      <input
+                        type="number"
+                        value={d.stock ?? ''}
+                        onChange={(e) =>
+                          setProductDrafts((prev) => ({
+                            ...prev,
+                            [p._id]: { ...prev[p._id], stock: e.target.value },
+                          }))
+                        }
+                        className="w-full rounded-lg border border-stone-200 px-2 py-1 font-mono"
+                      />
+                    </label>
+                    <label>
+                      <span className="text-[10px] text-bark-700">Cap/day</span>
+                      <input
+                        type="number"
+                        value={d.daily_capacity ?? ''}
+                        onChange={(e) =>
+                          setProductDrafts((prev) => ({
+                            ...prev,
+                            [p._id]: { ...prev[p._id], daily_capacity: e.target.value },
+                          }))
+                        }
+                        className="w-full rounded-lg border border-stone-200 px-2 py-1 font-mono"
+                      />
+                    </label>
+                  </div>
+                </div>
+              );
+            })}
           </div>
 
           {slabModalProduct && (

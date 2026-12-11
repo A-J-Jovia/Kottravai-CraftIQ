@@ -1,11 +1,15 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   AlertTriangle,
   ArrowRight,
   Award,
+  Briefcase,
   CheckCircle2,
+  ChevronDown,
   Clock,
+  Coffee,
+  Copy,
   Cpu,
   FileCheck2,
   Layers,
@@ -16,9 +20,11 @@ import {
   RefreshCw,
   ShieldAlert,
   ShieldCheck,
+  Shirt,
   Sparkles,
   Split,
   Trash2,
+  Utensils,
   Wand2,
   Zap,
 } from 'lucide-react';
@@ -27,10 +33,14 @@ import ProductArtwork from './ProductArtwork';
 import { formatINR, formatRupeesExact } from './CatalogExplorer';
 import {
   AnimatedNumber,
-  StaggerCard,
+  MagneticButton,
   StaggerGrid,
   StepSlideTransition,
+  TiltCard,
+  TimelineSegmentBar,
+  TraySlotMeter,
 } from './MotionPrimitives';
+import { useToast } from './ToastProvider';
 import { apiUrl } from '../utils/api';
 
 const PRESET_BRIEFS = [
@@ -57,7 +67,13 @@ const PRESET_BRIEFS = [
   },
 ];
 
-const ALL_CATEGORIES = ['Drinkware', 'Desk', 'Food', 'Textile', 'Decor'];
+const CATEGORY_PILLS = [
+  { id: 'Drinkware', label: 'Drinkware', icon: Coffee },
+  { id: 'Desk', label: 'Desk', icon: Briefcase },
+  { id: 'Food', label: 'Food', icon: Utensils },
+  { id: 'Textile', label: 'Textile', icon: Shirt },
+  { id: 'Decor', label: 'Decor', icon: Sparkles },
+];
 const INDIAN_STATES = [
   'Tamil Nadu',
   'Karnataka',
@@ -125,10 +141,22 @@ const formatRupeesCompact = formatRupeesExact;
 export default function BuyerFlow({
   products = [],
   settings = null,
+  externalStep = null,
+  onExternalStepHandled,
+  onStageChange,
   onQuoteCreated,
   onOpenAdmin,
 }) {
+  const { addToast } = useToast();
   const [activeStep, setActiveStep] = useState(1);
+  const [expandedBreakdownType, setExpandedBreakdownType] = useState(null);
+
+  useEffect(() => {
+    if (externalStep && [1, 2, 3, 4].includes(externalStep)) {
+      setActiveStep(externalStep);
+      if (onExternalStepHandled) onExternalStepHandled();
+    }
+  }, [externalStep, onExternalStepHandled]);
 
   // Step 1 state
   const [rawBrief, setRawBrief] = useState(PRESET_BRIEFS[0].text);
@@ -227,6 +255,12 @@ export default function BuyerFlow({
         clarifyingQuestion: data.clarifying_question || null,
       });
       setActiveStep(2);
+      if (onStageChange) onStageChange('brief');
+      addToast({
+        title: `Brief Extracted (${data.parser_source === 'gemini' ? 'Gemini 2.5 Flash' : 'Offline Fallback'})`,
+        message: `${data.quantity || '?'} hampers · ${data.destination_state || 'State needed'}`,
+        variant: 'info',
+      });
     } catch (err) {
       setParseError(err instanceof Error ? err.message : 'Unable to parse brief');
     } finally {
@@ -237,6 +271,7 @@ export default function BuyerFlow({
   function handleOpenManualForm() {
     setParserMeta({ source: 'manual', missingFields: [], clarifyingQuestion: null });
     setActiveStep(2);
+    if (onStageChange) onStageChange('brief');
   }
 
   function toggleCategory(cat) {
@@ -286,6 +321,7 @@ export default function BuyerFlow({
       if (!res.ok) throw new Error(data.error || 'Recommendation failed');
       setRecommendResult(data);
       setActiveStep(3);
+      if (onStageChange) onStageChange('options');
     } catch (err) {
       setRecommendError(err instanceof Error ? err.message : 'Failed to generate options');
     } finally {
@@ -442,6 +478,7 @@ export default function BuyerFlow({
     setSavedQuote(null);
     setNlFeedback('');
     setActiveStep(4);
+    if (onStageChange) onStageChange('customizer');
     await runBuilderCheck(ids);
   }
 
@@ -559,6 +596,11 @@ export default function BuyerFlow({
       if (!res.ok) throw new Error(data.error || 'Failed to save draft quote');
       setSavedQuote(data.quote);
       if (onQuoteCreated) onQuoteCreated(data.quote);
+      addToast({
+        title: `Draft Quote ${data.quote.quote_number} Saved`,
+        message: 'Ready for Kottravai Admin Gatekeeper re-check & PDF release.',
+        variant: 'success',
+      });
     } catch (err) {
       setSaveError(err instanceof Error ? err.message : 'Could not save draft quote');
     } finally {
@@ -650,39 +692,40 @@ export default function BuyerFlow({
         {/* STEP 1: EXECUTIVE HERO & AI COMMAND STUDIO */}
         {activeStep === 1 && (
           <div className="space-y-5">
-            {/* Top Hero Banner */}
+            {/* Top Editorial Hero Banner */}
             <motion.div
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.35 }}
-              className="rounded-2xl border border-stone-200/80 bg-gradient-to-r from-white via-cream-50 to-terracotta-50/40 p-6 shadow-sm"
+              className="relative overflow-hidden rounded-3xl border border-stone-200/90 bg-gradient-to-br from-white via-cream-50 to-terracotta-50/55 p-6 shadow-heirloom sm:p-7"
             >
-              <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+              <div className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full bg-gold-400/10 blur-2xl" />
+              <div className="relative flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
                 <div className="max-w-2xl">
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-forest-50 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-forest-800 ring-1 ring-forest-600/20">
                     <Sparkles className="h-3.5 w-3.5 text-terracotta-600" />
-                    B2B Procurement Command Studio
+                    Heirloom Craft × Deterministic B2B Telemetry
                   </span>
-                  <h2 className="mt-2.5 text-2xl font-extrabold tracking-tight text-bark-900 sm:text-3xl">
-                    AI-Powered Sustainable Corporate Gifting &amp; Instant Quotation Engine
+                  <h2 className="mt-3 font-display text-3xl font-extrabold leading-tight tracking-tight text-bark-900 sm:text-4xl">
+                    Sustainable Corporate Gifting, Guaranteed to the Exact Paisa.
                   </h2>
-                  <p className="mt-1.5 text-sm text-bark-700">
-                    Turn plain-English procurement briefs into GST-verified, deadline-checked Tamil Nadu artisan hamper proposals in seconds.
+                  <p className="mt-2 text-sm leading-relaxed text-bark-700">
+                    Describe your occasion in plain English. Gemini extracts requirements while deterministic code locks HSN GST, box capacity, and Tamil Nadu artisan lead times in under 2 minutes.
                   </p>
                 </div>
 
-                <div className="flex flex-wrap gap-2.5 lg:flex-col lg:items-end">
-                  <span className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-600/20 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-900 shadow-sm">
-                    <Zap className="h-3.5 w-3.5 text-terracotta-600" />
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 lg:w-64 lg:grid-cols-1">
+                  <span className="inline-flex items-center gap-2 rounded-xl border border-emerald-600/20 bg-white/85 px-3.5 py-2 text-xs font-bold text-emerald-950 shadow-sm backdrop-blur">
+                    <Zap className="h-3.5 w-3.5 shrink-0 text-terracotta-600" />
                     Quote Turnaround: &lt; 2 Mins
                   </span>
-                  <span className="inline-flex items-center gap-1.5 rounded-xl border border-forest-600/20 bg-forest-50 px-3 py-1.5 text-xs font-bold text-forest-900 shadow-sm">
-                    <ShieldCheck className="h-3.5 w-3.5 text-forest-700" />
-                    100% Deterministic Paise &amp; GST Math
+                  <span className="inline-flex items-center gap-2 rounded-xl border border-forest-600/20 bg-white/85 px-3.5 py-2 text-xs font-bold text-forest-900 shadow-sm backdrop-blur">
+                    <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-forest-700" />
+                    Integer-Paise &amp; GST Math
                   </span>
-                  <span className="inline-flex items-center gap-1.5 rounded-xl border border-amber-600/20 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-900 shadow-sm">
-                    <Leaf className="h-3.5 w-3.5 text-emerald-700" />
-                    Verified Artisan ESG Impact
+                  <span className="inline-flex items-center gap-2 rounded-xl border border-amber-600/20 bg-white/85 px-3.5 py-2 text-xs font-bold text-amber-950 shadow-sm backdrop-blur">
+                    <Leaf className="h-3.5 w-3.5 shrink-0 text-emerald-700" />
+                    17 Tamil Nadu Clusters
                   </span>
                 </div>
               </div>
@@ -690,54 +733,68 @@ export default function BuyerFlow({
 
             {/* 2-Column Command Studio */}
             <div className="grid gap-6 lg:grid-cols-12">
-              {/* Left 7 Cols: Brief Composer */}
-              <div className="rounded-2xl border border-stone-200 bg-white p-6 shadow-sm lg:col-span-7">
+              {/* Left 7 Cols: Brief Composer + 3D-Layered Preset Deck */}
+              <div className="rounded-3xl border border-stone-200/90 bg-white p-6 shadow-heirloom lg:col-span-7">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold uppercase tracking-wider text-terracotta-600">
                     Step 1 · Plain-English Brief Intake
                   </span>
-                  <span className="font-mono text-[11px] text-bark-700">
+                  <span className="rounded-full bg-cream-100 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-bark-700">
                     {rawBrief.length} chars
                   </span>
                 </div>
 
-                {/* Clickable Scenario Preset Cards */}
-                <div className="mt-3 grid gap-2.5 sm:grid-cols-3">
+                {/* 3D-Layered Clickable Preset Deck */}
+                <div className="mt-4 grid gap-3 sm:grid-cols-3">
                   {PRESET_BRIEFS.map((preset) => {
                     const selected = rawBrief === preset.text;
                     return (
-                      <motion.button
-                        key={preset.label || preset.title}
-                        type="button"
-                        whileHover={{ y: -2 }}
-                        whileTap={{ scale: 0.98 }}
-                        onClick={() => setRawBrief(preset.text)}
-                        className={`rounded-xl border p-3 text-left transition ${
-                          selected
-                            ? 'border-terracotta-500 bg-terracotta-50/70 ring-2 ring-terracotta-500/20'
-                            : 'border-stone-200 bg-cream-50/70 hover:border-stone-300 hover:bg-cream-50'
-                        }`}
-                      >
-                        <span className="inline-block rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-terracotta-700 ring-1 ring-terracotta-500/25">
-                          {preset.badge}
-                        </span>
-                        <div className="mt-1.5 text-xs font-bold text-bark-900">
-                          {preset.title}
-                        </div>
-                        <div className="mt-1 flex items-center justify-between font-mono text-[10px] text-bark-700">
-                          <span>{preset.units}</span>
-                          <span className="font-semibold text-forest-800">{preset.budget}</span>
-                        </div>
-                      </motion.button>
+                      <div key={preset.label || preset.title} className="relative pt-1.5">
+                        <div
+                          className={`absolute inset-x-2 top-0 h-4 rounded-xl border ${
+                            selected
+                              ? 'border-terracotta-400/50 bg-terracotta-100/70'
+                              : 'border-stone-200 bg-cream-200/60'
+                          }`}
+                        />
+                        <motion.button
+                          type="button"
+                          whileHover={{ y: -4 }}
+                          whileTap={{ scale: 0.98 }}
+                          onClick={() => setRawBrief(preset.text)}
+                          className={`relative w-full rounded-xl border p-3.5 text-left transition ${
+                            selected
+                              ? 'border-terracotta-500 bg-gradient-to-br from-white to-terracotta-50 shadow-md ring-2 ring-terracotta-500/20'
+                              : 'border-stone-200 bg-white hover:border-stone-300 hover:shadow-sm'
+                          }`}
+                        >
+                          <span
+                            className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                              selected
+                                ? 'bg-terracotta-600 text-white'
+                                : 'bg-cream-100 text-terracotta-700 ring-1 ring-terracotta-500/20'
+                            }`}
+                          >
+                            {preset.badge}
+                          </span>
+                          <div className="mt-2 text-xs font-extrabold text-bark-900">
+                            {preset.title}
+                          </div>
+                          <div className="mt-1.5 flex items-center justify-between font-mono text-[10px] text-bark-700">
+                            <span>{preset.units}</span>
+                            <span className="font-bold text-forest-800">{preset.budget}</span>
+                          </div>
+                        </motion.button>
+                      </div>
                     );
                   })}
                 </div>
 
-                {/* Textarea with AI Scanning Shimmer */}
-                <div className="relative mt-4 overflow-hidden rounded-xl border border-stone-200 bg-cream-50/50 focus-within:border-forest-600 focus-within:ring-2 focus-within:ring-forest-600/20">
+                {/* Textarea with AI Laser Scan Beam */}
+                <div className="relative mt-4 overflow-hidden rounded-2xl border border-stone-200 bg-cream-50/60 focus-within:border-forest-600 focus-within:ring-2 focus-within:ring-forest-600/20">
                   {parsing && (
                     <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden bg-emerald-950/5">
-                      <div className="animate-scan-beam h-full w-1/3 bg-gradient-to-r from-transparent via-emerald-400/25 to-transparent" />
+                      <div className="animate-scan-beam h-full w-1/3 bg-gradient-to-r from-transparent via-emerald-400/35 to-transparent" />
                     </div>
                   )}
                   <textarea
@@ -754,21 +811,19 @@ export default function BuyerFlow({
                 )}
 
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-                  <motion.button
+                  <MagneticButton
                     type="button"
-                    whileHover={{ scale: 1.01 }}
-                    whileTap={{ scale: 0.98 }}
                     onClick={handleParseBrief}
                     disabled={parsing}
-                    className="inline-flex items-center gap-2 rounded-xl bg-forest-800 px-5 py-3 text-sm font-bold text-cream-50 shadow-sm transition hover:bg-forest-900 disabled:opacity-60"
+                    className="inline-flex items-center gap-2 rounded-xl bg-forest-800 px-5 py-3 text-sm font-bold text-cream-50 shadow-sm hover:bg-forest-900 disabled:opacity-60"
                   >
                     {parsing ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
                     ) : (
-                      <Wand2 className="h-4 w-4 text-terracotta-400" />
+                      <Wand2 className="h-4 w-4 text-gold-400" />
                     )}
                     {parsing ? 'Scanning Brief with Gemini AI...' : 'Analyze Brief with Gemini AI →'}
-                  </motion.button>
+                  </MagneticButton>
 
                   <button
                     type="button"
@@ -780,24 +835,57 @@ export default function BuyerFlow({
                 </div>
               </div>
 
-              {/* Right 5 Cols: Deep Emerald Live Architecture & Guarantee Panel */}
-              <div className="flex flex-col justify-between rounded-2xl bg-emerald-950 p-6 text-emerald-50 shadow-md lg:col-span-5">
-                <div>
-                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-300">
-                    <Cpu className="h-4 w-4" />
-                    Live Architecture &amp; Guarantee
+              {/* Right 5 Cols: Animated SVG Pipeline Visualizer */}
+              <div className="relative flex flex-col justify-between overflow-hidden rounded-3xl bg-emerald-950 p-6 text-emerald-50 shadow-telemetry lg:col-span-5">
+                <div className="pointer-events-none absolute -bottom-16 -right-16 h-48 w-48 rounded-full bg-terracotta-500/15 blur-2xl" />
+                <div className="relative">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-300">
+                      <Cpu className="h-4 w-4" />
+                      Live Architecture Pipeline
+                    </div>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-900 px-2.5 py-0.5 font-mono text-[10px] font-bold text-emerald-200">
+                      <span
+                        className={`h-1.5 w-1.5 rounded-full ${
+                          parsing ? 'animate-ping bg-gold-400' : 'animate-pulse bg-emerald-400'
+                        }`}
+                      />
+                      {parsing ? 'EXTRACTING' : 'READY'}
+                    </span>
                   </div>
-                  <h3 className="mt-1.5 text-lg font-bold text-white">
+                  <h3 className="mt-2 font-display text-xl font-bold text-white">
                     AI reads the brief. Deterministic code guarantees every rupee.
                   </h3>
 
-                  <div className="mt-4 space-y-2.5">
-                    {PIPELINE_STAGES.map((stage) => (
-                      <div
+                  <div className="relative mt-4 space-y-2.5 pl-4">
+                    <svg
+                      className="pointer-events-none absolute bottom-4 left-1.5 top-4 w-2"
+                      viewBox="0 0 8 180"
+                      preserveAspectRatio="none"
+                    >
+                      <line
+                        x1="4"
+                        y1="0"
+                        x2="4"
+                        y2="180"
+                        stroke={parsing ? '#E2B45A' : '#34D399'}
+                        strokeWidth="2"
+                        strokeDasharray="4 4"
+                        strokeOpacity="0.45"
+                      />
+                    </svg>
+                    {PIPELINE_STAGES.map((stage, idx) => (
+                      <motion.div
                         key={stage.step}
-                        className="flex items-start gap-3 rounded-xl border border-emerald-800/70 bg-emerald-900/45 p-3"
+                        animate={
+                          parsing && idx === 0
+                            ? { scale: [1, 1.02, 1], borderColor: 'rgba(226,180,90,0.75)' }
+                            : undefined
+                        }
+                        transition={{ repeat: parsing ? Infinity : 0, duration: 1.1 }}
+                        className="relative flex items-start gap-3 rounded-xl border border-emerald-800/75 bg-emerald-900/50 p-3 backdrop-blur-sm"
                       >
-                        <span className="rounded-md bg-emerald-800 px-2 py-0.5 font-mono text-[11px] font-bold text-emerald-200">
+                        <span className="rounded-md bg-emerald-800 px-2 py-0.5 font-mono text-[11px] font-bold text-gold-100">
                           {stage.step}
                         </span>
                         <div>
@@ -806,12 +894,12 @@ export default function BuyerFlow({
                             {stage.desc}
                           </div>
                         </div>
-                      </div>
+                      </motion.div>
                     ))}
                   </div>
                 </div>
 
-                <div className="mt-4 rounded-xl border border-emerald-800 bg-emerald-900/60 px-3.5 py-2.5 text-[11px] text-emerald-200">
+                <div className="relative mt-4 rounded-xl border border-emerald-800 bg-emerald-900/65 px-3.5 py-2.5 text-[11px] text-emerald-200">
                   <strong className="text-white">Zero Hallucination Contract:</strong> LLMs never compute prices, GST slabs, stock, or working-day timelines.
                 </div>
               </div>
@@ -876,15 +964,29 @@ export default function BuyerFlow({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-bark-800">
-                  Max Per-Unit Budget (₹)
-                </label>
+                <div className="flex items-center justify-between">
+                  <label className="block text-xs font-semibold text-bark-800">
+                    Max Per-Unit Budget (₹)
+                  </label>
+                  <span className="font-mono text-xs font-bold text-terracotta-600">
+                    ₹{reqs.max_budget_rupees || 0}
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={300}
+                  max={5000}
+                  step={50}
+                  value={Number(reqs.max_budget_rupees) || 1450}
+                  onChange={(e) => setReqs({ ...reqs, max_budget_rupees: Number(e.target.value) })}
+                  className="mt-1.5 w-full accent-terracotta-600"
+                />
                 <input
                   type="number"
                   min={100}
                   value={reqs.max_budget_rupees}
                   onChange={(e) => setReqs({ ...reqs, max_budget_rupees: e.target.value })}
-                  className={`mt-1 w-full rounded-xl border bg-cream-50/40 px-3 py-2.5 font-mono text-sm focus:outline-none ${
+                  className={`mt-1 w-full rounded-xl border bg-cream-50/40 px-3 py-2 font-mono text-sm focus:outline-none ${
                     parserMeta.missingFields.includes('max_budget_rupees') && !reqs.max_budget_rupees
                       ? 'animate-pulse border-amber-500 ring-2 ring-amber-500/30'
                       : 'border-stone-200 focus:border-forest-600'
@@ -904,9 +1006,22 @@ export default function BuyerFlow({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-bark-800">
-                  Destination State (CGST+SGST vs IGST) *
-                </label>
+                <div className="flex items-center justify-between gap-2">
+                  <label className="block text-xs font-semibold text-bark-800">
+                    Destination State *
+                  </label>
+                  {reqs.destination_state && (
+                    <span
+                      className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-bold ${
+                        reqs.destination_state === 'Tamil Nadu'
+                          ? 'bg-emerald-100 text-emerald-900'
+                          : 'bg-amber-100 text-amber-900'
+                      }`}
+                    >
+                      {reqs.destination_state === 'Tamil Nadu' ? 'CGST + SGST' : 'IGST'}
+                    </span>
+                  )}
+                </div>
                 <select
                   value={reqs.destination_state}
                   onChange={(e) => setReqs({ ...reqs, destination_state: e.target.value })}
@@ -930,16 +1045,30 @@ export default function BuyerFlow({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-bark-800">
-                  Deadline (Working Days)
-                </label>
+                <div className="flex items-center justify-between">
+                  <label className="block text-xs font-semibold text-bark-800">
+                    Deadline (Working Days)
+                  </label>
+                  <span className="font-mono text-xs font-bold text-forest-800">
+                    {reqs.deadline_days ? `${reqs.deadline_days}d` : 'Flexible'}
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={7}
+                  max={45}
+                  step={1}
+                  value={Number(reqs.deadline_days) || 18}
+                  onChange={(e) => setReqs({ ...reqs, deadline_days: Number(e.target.value) })}
+                  className="mt-1.5 w-full accent-forest-700"
+                />
                 <input
                   type="number"
                   min={1}
                   placeholder="Optional (e.g. 18)"
                   value={reqs.deadline_days}
                   onChange={(e) => setReqs({ ...reqs, deadline_days: e.target.value })}
-                  className="mt-1 w-full rounded-xl border border-stone-200 bg-cream-50/40 px-3 py-2.5 font-mono text-sm focus:border-forest-600 focus:outline-none"
+                  className="mt-1 w-full rounded-xl border border-stone-200 bg-cream-50/40 px-3 py-2 font-mono text-sm focus:border-forest-600 focus:outline-none"
                 />
               </div>
 
@@ -976,21 +1105,24 @@ export default function BuyerFlow({
                 Preferred Categories (leave unselected for any mix)
               </span>
               <div className="mt-2 flex flex-wrap gap-2">
-                {ALL_CATEGORIES.map((cat) => {
-                  const active = reqs.categories.includes(cat);
+                {CATEGORY_PILLS.map((cat) => {
+                  const Icon = cat.icon;
+                  const active = reqs.categories.includes(cat.id);
                   return (
-                    <button
-                      key={cat}
+                    <motion.button
+                      key={cat.id}
                       type="button"
-                      onClick={() => toggleCategory(cat)}
-                      className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                      whileTap={{ scale: 0.96 }}
+                      onClick={() => toggleCategory(cat.id)}
+                      className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                         active
                           ? 'bg-forest-700 text-cream-50 shadow-sm'
                           : 'border border-stone-200 bg-cream-50 text-bark-800 hover:bg-cream-200'
                       }`}
                     >
-                      {cat}
-                    </button>
+                      <Icon className="h-3.5 w-3.5" />
+                      {cat.label}
+                    </motion.button>
                   );
                 })}
               </div>
@@ -1097,12 +1229,12 @@ export default function BuyerFlow({
                     : 100;
 
                   return (
-                    <StaggerCard
+                    <TiltCard
                       key={opt.option_type}
-                      className={`relative flex flex-col justify-between overflow-hidden rounded-2xl border-2 ${theme.border} bg-white p-5 shadow-sm transition-shadow hover:shadow-lg`}
+                      className={`relative flex flex-col justify-between overflow-hidden rounded-2xl border-2 ${theme.border} bg-white p-5 shadow-heirloom`}
                     >
                       {/* Top Strategic Ribbon */}
-                      <div className="-mx-5 -mt-5 mb-4 flex items-center justify-between px-5 py-2 text-[11px] font-bold uppercase tracking-wider bg-cream-50 border-b border-stone-200">
+                      <div className="-mx-5 -mt-5 mb-4 flex items-center justify-between border-b border-stone-200 bg-cream-50 px-5 py-2.5 text-[11px] font-bold uppercase tracking-wider">
                         <span className={`rounded-full px-2.5 py-0.5 text-[10px] ${theme.ribbonBg}`}>
                           {theme.ribbon}
                         </span>
@@ -1113,7 +1245,9 @@ export default function BuyerFlow({
                       </div>
 
                       <div>
-                        <h3 className="text-base font-extrabold text-bark-900">{opt.title}</h3>
+                        <h3 className="font-display text-lg font-extrabold text-bark-900">
+                          {opt.title}
+                        </h3>
                         <p className="text-[11px] text-bark-700">{opt.audience}</p>
 
                         {/* Price & Grand Total */}
@@ -1132,6 +1266,71 @@ export default function BuyerFlow({
                               Total: {formatINR(opt.pricing.grand_total_paise)}
                             </div>
                           </div>
+                        </div>
+
+                        {/* Expandable Price Breakdown Drawer */}
+                        <div className="mt-2">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setExpandedBreakdownType((prev) =>
+                                prev === opt.option_type ? null : opt.option_type
+                              )
+                            }
+                            className="inline-flex items-center gap-1 text-[11px] font-bold text-forest-800 hover:underline"
+                          >
+                            <ChevronDown
+                              className={`h-3.5 w-3.5 transition-transform ${
+                                expandedBreakdownType === opt.option_type ? 'rotate-180' : ''
+                              }`}
+                            />
+                            {expandedBreakdownType === opt.option_type
+                              ? 'Hide Price Breakdown'
+                              : 'Inspect Exact Price Breakdown'}
+                          </button>
+
+                          <AnimatePresence>
+                            {expandedBreakdownType === opt.option_type && (
+                              <motion.div
+                                initial={{ height: 0, opacity: 0 }}
+                                animate={{ height: 'auto', opacity: 1 }}
+                                exit={{ height: 0, opacity: 0 }}
+                                className="overflow-hidden"
+                              >
+                                <div className="mt-2 space-y-1 rounded-xl bg-cream-50 p-2.5 font-mono text-[10px] text-bark-800 ring-1 ring-stone-200">
+                                  <div className="flex justify-between">
+                                    <span>Items Subtotal</span>
+                                    <span>{formatINR(opt.pricing.items_subtotal_paise)}</span>
+                                  </div>
+                                  <div className="flex justify-between">
+                                    <span>Packaging + Branding</span>
+                                    <span>
+                                      {formatINR(
+                                        (opt.pricing.packaging_paise || 0) +
+                                          (opt.pricing.branding_per_unit_paise || 0)
+                                      )}
+                                    </span>
+                                  </div>
+                                  <div className="flex justify-between">
+                                    <span>Freight + Setup / unit</span>
+                                    <span>{formatINR(opt.pricing.allocated_one_time_paise)}</span>
+                                  </div>
+                                  <div className="flex justify-between border-t border-stone-200 pt-1 font-bold text-terracotta-700">
+                                    <span>{opt.pricing.tax_split.type} ({opt.pricing.max_gst_rate}%)</span>
+                                    <span>{formatINR(opt.pricing.active_gst_paise)}</span>
+                                  </div>
+                                </div>
+                              </motion.div>
+                            )}
+                          </AnimatePresence>
+                        </div>
+
+                        {/* Segmented Delivery Bar */}
+                        <div className="mt-3">
+                          <TimelineSegmentBar
+                            delivery={opt.delivery}
+                            deadlineDays={reqs.deadline_days ? Number(reqs.deadline_days) : null}
+                          />
                         </div>
 
                         {/* Budget Utilization Progress Bar */}
@@ -1230,17 +1429,15 @@ export default function BuyerFlow({
                         </div>
                       </div>
 
-                      <motion.button
+                      <MagneticButton
                         type="button"
-                        whileHover={{ scale: 1.01 }}
-                        whileTap={{ scale: 0.98 }}
                         onClick={() => handleSelectOption(opt)}
-                        className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-forest-800 px-4 py-2.5 text-sm font-bold text-cream-50 shadow-sm transition hover:bg-forest-900"
+                        className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-forest-800 px-4 py-2.5 text-sm font-bold text-cream-50 shadow-sm hover:bg-forest-900"
                       >
                         Customize &amp; Build Quote
                         <ArrowRight className="h-4 w-4" />
-                      </motion.button>
-                    </StaggerCard>
+                      </MagneticButton>
+                    </TiltCard>
                   );
                 })}
               </StaggerGrid>
@@ -1472,23 +1669,20 @@ export default function BuyerFlow({
                   )}
                 </form>
 
-                {/* Animated Item List */}
-                <div className="mt-4 space-y-2">
-                  <div className="flex items-center justify-between text-xs font-semibold text-bark-800">
-                    <span>
-                      Hamper Contents ({builderProductIds.length}/{settings?.box_max_items || 4}) ·{' '}
-                      <span className="font-mono">
-                        {builderCheck?.impact?.total_size_units || 0}/
-                        {settings?.box_max_size_units || 8}
-                      </span>{' '}
-                      size units
-                    </span>
-                    {checkingBuilder && (
-                      <span className="inline-flex items-center gap-1 text-terracotta-600">
+                {/* Animated 8-Slot Hamper Tray + Item List */}
+                <div className="mt-4 space-y-3">
+                  <TraySlotMeter
+                    items={builderCheck?.items || []}
+                    maxSlots={settings?.box_max_size_units || 8}
+                    maxItems={settings?.box_max_items || 4}
+                  />
+                  {checkingBuilder && (
+                    <div className="flex justify-end text-xs font-semibold text-terracotta-600">
+                      <span className="inline-flex items-center gap-1">
                         <Loader2 className="h-3 w-3 animate-spin" /> Recalculating...
                       </span>
-                    )}
-                  </div>
+                    </div>
+                  )}
 
                   <AnimatePresence initial={false}>
                     {(builderCheck?.items || []).map((item) => {
@@ -1753,7 +1947,36 @@ export default function BuyerFlow({
                 )}
               </div>
 
-              {/* Tax-Smart & Compliance Alerts */}
+              {/* Tax-Smart Bundled vs Itemised Visual Comparator + Compliance Alerts */}
+              {builderCheck?.pricing && (
+                <div className="rounded-2xl border border-stone-200 bg-white p-4 text-xs shadow-sm">
+                  <div className="mb-2 flex items-center justify-between font-bold text-bark-900">
+                    <span>Bundled vs. Itemised HSN GST Comparator</span>
+                    <span className="font-mono text-[11px] uppercase text-forest-700">
+                      Active: {builderCheck.pricing.gst_mode}
+                    </span>
+                  </div>
+                  <div className="grid gap-2.5 sm:grid-cols-2">
+                    <div className="rounded-xl bg-cream-50 p-3 ring-1 ring-stone-200">
+                      <div className="text-[11px] text-bark-700">
+                        Bundled Mode ({builderCheck.pricing.max_gst_rate}% Mixed Supply)
+                      </div>
+                      <div className="mt-0.5 font-mono text-sm font-extrabold text-bark-900">
+                        {formatINR(builderCheck.pricing.bundled_gst_paise)} GST/unit
+                      </div>
+                    </div>
+                    <div className="rounded-xl bg-emerald-50 p-3 ring-1 ring-emerald-500/25">
+                      <div className="text-[11px] text-emerald-800">
+                        Itemised HSN Billing (~{builderCheck.tax_optimization?.weighted_avg_gst_rate}%)
+                      </div>
+                      <div className="mt-0.5 font-mono text-sm font-extrabold text-emerald-950">
+                        {formatINR(builderCheck.pricing.itemised_gst_paise)} GST/unit
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
               {builderCheck?.tax_optimization?.has_mixed_gst_trap && (
                 <motion.div
                   initial={{ opacity: 0, y: 8 }}
@@ -1957,14 +2180,12 @@ export default function BuyerFlow({
                   }}
                 />
 
-                <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-sm">
-                  <motion.button
+                <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-heirloom">
+                  <MagneticButton
                     type="button"
-                    whileHover={{ scale: 1.01 }}
-                    whileTap={{ scale: 0.98 }}
                     disabled={savingQuote || builderProductIds.length === 0}
                     onClick={handleSaveDraftQuote}
-                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-terracotta-600 px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-terracotta-700 disabled:opacity-55"
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-terracotta-600 px-5 py-3 text-sm font-bold text-white shadow-sm hover:bg-terracotta-700 disabled:opacity-55"
                   >
                     {savingQuote ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
@@ -1974,7 +2195,7 @@ export default function BuyerFlow({
                     {savingQuote
                       ? 'Saving Draft Quote...'
                       : 'Save Draft Quote for Kottravai Admin Review'}
-                  </motion.button>
+                  </MagneticButton>
 
                   {saveError && (
                     <p className="mt-2 text-xs font-semibold text-terracotta-600">{saveError}</p>
@@ -1982,13 +2203,30 @@ export default function BuyerFlow({
 
                   {savedQuote && (
                     <motion.div
-                      initial={{ opacity: 0, y: 6 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      className="mt-3 rounded-xl border border-emerald-600/30 bg-emerald-50 p-3.5 text-xs text-emerald-950"
+                      initial={{ opacity: 0, y: 6, scale: 0.98 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      className="mt-3 rounded-xl border border-emerald-600/30 bg-gradient-to-br from-emerald-50 to-white p-3.5 text-xs text-emerald-950 shadow-sm"
                     >
-                      <div className="flex items-center gap-1.5 font-bold">
-                        <CheckCircle2 className="h-4 w-4 text-emerald-700" />
-                        Draft Saved: <span className="font-mono">{savedQuote.quote_number}</span>
+                      <div className="flex items-center justify-between gap-2 font-bold">
+                        <span className="flex items-center gap-1.5">
+                          <CheckCircle2 className="h-4 w-4 text-emerald-700" />
+                          Draft Saved: <span className="font-mono">{savedQuote.quote_number}</span>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard?.writeText(savedQuote.quote_number);
+                            addToast({
+                              title: 'Quote ID Copied',
+                              message: savedQuote.quote_number,
+                              variant: 'info',
+                            });
+                          }}
+                          className="inline-flex items-center gap-1 rounded-md bg-white px-2 py-0.5 font-mono text-[10px] text-emerald-900 ring-1 ring-emerald-600/20 hover:bg-emerald-100"
+                        >
+                          <Copy className="h-3 w-3" />
+                          Copy
+                        </button>
                       </div>
                       <p className="mt-1 text-emerald-900">
                         {savedQuote.quantity} hampers · Total{' '}

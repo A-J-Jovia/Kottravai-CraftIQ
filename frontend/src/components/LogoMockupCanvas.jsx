@@ -1,6 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { CheckCircle2, Image as ImageIcon, MoveVertical, Sliders, Sparkles, Upload } from 'lucide-react';
+import {
+  CheckCircle2,
+  Download,
+  Image as ImageIcon,
+  Move,
+  Sliders,
+  Sparkles,
+  Sun,
+  Upload,
+} from 'lucide-react';
 import { apiUrl } from '../utils/api';
 
 const SURFACES = [
@@ -53,24 +62,35 @@ function generateSampleTechCorpDataUrl() {
   return off.toDataURL('image/png');
 }
 
-function drawStudioBackdrop(ctx, w, h) {
-  const rad = ctx.createRadialGradient(w / 2, h * 0.35, 20, w / 2, h * 0.5, w * 0.72);
-  rad.addColorStop(0, '#FFFFFF');
-  rad.addColorStop(0.55, '#F9F3E8');
-  rad.addColorStop(1, '#E8DCC9');
+function drawStudioBackdrop(ctx, w, h, spotlightOn) {
+  const rad = ctx.createRadialGradient(
+    w / 2,
+    h * (spotlightOn ? 0.25 : 0.38),
+    15,
+    w / 2,
+    h * 0.5,
+    w * (spotlightOn ? 0.58 : 0.76)
+  );
+  if (spotlightOn) {
+    rad.addColorStop(0, '#FFFDF9');
+    rad.addColorStop(0.42, '#F7EFE1');
+    rad.addColorStop(1, '#3B2C20');
+  } else {
+    rad.addColorStop(0, '#FFFFFF');
+    rad.addColorStop(0.55, '#F9F3E8');
+    rad.addColorStop(1, '#E8DCC9');
+  }
   ctx.fillStyle = rad;
   ctx.fillRect(0, 0, w, h);
 
-  // Subtle horizon stage line
-  ctx.fillStyle = 'rgba(130, 102, 74, 0.08)';
+  ctx.fillStyle = spotlightOn ? 'rgba(20, 14, 10, 0.22)' : 'rgba(130, 102, 74, 0.08)';
   ctx.fillRect(0, h - 42, w, 42);
 }
 
-function drawCylinderFlask(ctx, w, h) {
-  drawStudioBackdrop(ctx, w, h);
+function drawCylinderFlask(ctx, w, h, spotlightOn) {
+  drawStudioBackdrop(ctx, w, h, spotlightOn);
 
-  // Studio soft shadow
-  ctx.fillStyle = 'rgba(35, 26, 21, 0.18)';
+  ctx.fillStyle = spotlightOn ? 'rgba(12, 8, 6, 0.35)' : 'rgba(35, 26, 21, 0.18)';
   ctx.beginPath();
   ctx.ellipse(w / 2, h - 22, 82, 12, 0, 0, Math.PI * 2);
   ctx.fill();
@@ -92,13 +112,11 @@ function drawCylinderFlask(ctx, w, h) {
   ctx.roundRect(fx, fy, fw, fh, [28, 28, 16, 16]);
   ctx.fill();
 
-  // Studio specular highlight strip
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
+  ctx.fillStyle = spotlightOn ? 'rgba(255, 255, 255, 0.36)' : 'rgba(255, 255, 255, 0.25)';
   ctx.beginPath();
   ctx.roundRect(fx + 14, fy + 16, 12, fh - 32, 6);
   ctx.fill();
 
-  // Copper collar
   const collarGrad = ctx.createLinearGradient(fx, 0, fx + fw, 0);
   collarGrad.addColorStop(0, '#7E341F');
   collarGrad.addColorStop(0.45, '#DC7B5A');
@@ -106,7 +124,6 @@ function drawCylinderFlask(ctx, w, h) {
   ctx.fillStyle = collarGrad;
   ctx.fillRect(fx + 8, fy - 12, fw - 16, 16);
 
-  // Lid
   ctx.fillStyle = '#3C291C';
   ctx.beginPath();
   ctx.roundRect(w / 2 - 38, fy - 42, 76, 32, [10, 10, 2, 2]);
@@ -115,10 +132,10 @@ function drawCylinderFlask(ctx, w, h) {
   return { x: w / 2 - 48, y: fy + fh * 0.32, width: 96, height: 56 };
 }
 
-function drawFlatBox(ctx, w, h) {
-  drawStudioBackdrop(ctx, w, h);
+function drawFlatBox(ctx, w, h, spotlightOn) {
+  drawStudioBackdrop(ctx, w, h, spotlightOn);
 
-  ctx.fillStyle = 'rgba(35, 26, 21, 0.18)';
+  ctx.fillStyle = spotlightOn ? 'rgba(12, 8, 6, 0.34)' : 'rgba(35, 26, 21, 0.18)';
   ctx.beginPath();
   ctx.roundRect(w / 2 - 144, 46, 296, h - 76, 16);
   ctx.fill();
@@ -140,7 +157,6 @@ function drawFlatBox(ctx, w, h) {
   ctx.lineWidth = 2;
   ctx.strokeRect(bx + 10, by + 10, bw - 20, bh - 20);
 
-  // Cream sleeve belly band
   ctx.fillStyle = '#FAF5EC';
   ctx.fillRect(bx, by + bh * 0.27, bw, bh * 0.46);
   ctx.fillStyle = '#1E4D3B';
@@ -150,41 +166,33 @@ function drawFlatBox(ctx, w, h) {
   return { x: w / 2 - 90, y: by + bh * 0.33, width: 180, height: bh * 0.34 };
 }
 
-function drawNotebook(ctx, w, h) {
-  drawStudioBackdrop(ctx, w, h);
+function drawNotebook(ctx, w, h, spotlightOn) {
+  drawStudioBackdrop(ctx, w, h, spotlightOn);
 
   const nx = w / 2 - 98;
   const ny = 28;
   const nw = 196;
   const nh = h - 56;
 
-  ctx.fillStyle = 'rgba(35, 26, 21, 0.18)';
+  ctx.fillStyle = spotlightOn ? 'rgba(12, 8, 6, 0.35)' : 'rgba(35, 26, 21, 0.2)';
   ctx.beginPath();
-  ctx.roundRect(nx + 7, ny + 9, nw, nh, [6, 14, 14, 6]);
+  ctx.roundRect(nx + 7, ny + 8, nw, nh, 10);
   ctx.fill();
 
-  const cork = ctx.createLinearGradient(nx, ny, nx + nw, ny + nh);
-  cork.addColorStop(0, '#D4AD82');
-  cork.addColorStop(0.5, '#C29768');
-  cork.addColorStop(1, '#A67A4D');
-  ctx.fillStyle = cork;
+  const corkGrad = ctx.createLinearGradient(nx, ny, nx + nw, ny + nh);
+  corkGrad.addColorStop(0, '#D7B084');
+  corkGrad.addColorStop(1, '#B38452');
+  ctx.fillStyle = corkGrad;
   ctx.beginPath();
-  ctx.roundRect(nx, ny, nw, nh, [6, 14, 14, 6]);
+  ctx.roundRect(nx, ny, nw, nh, 10);
   ctx.fill();
-
-  ctx.fillStyle = 'rgba(92, 62, 34, 0.15)';
-  for (let i = 0; i < 70; i += 1) {
-    const sx = nx + 18 + ((i * 37) % (nw - 38));
-    const sy = ny + 12 + ((i * 53) % (nh - 24));
-    ctx.fillRect(sx, sy, 3, 2);
-  }
 
   ctx.fillStyle = '#3B2C20';
-  ctx.fillRect(nx, ny, 16, nh);
+  ctx.fillRect(nx, ny, 22, nh);
   ctx.fillStyle = '#1E4D3B';
-  ctx.fillRect(nx + nw - 22, ny, 10, nh);
+  ctx.fillRect(nx + nw - 20, ny, 10, nh);
 
-  return { x: nx + 34, y: ny + nh * 0.31, width: nw - 76, height: 68 };
+  return { x: nx + 38, y: ny + 48, width: nw - 76, height: nh - 96 };
 }
 
 function createEngravedLogoCanvas(img, targetW, targetH, surface) {
@@ -208,18 +216,23 @@ export default function LogoMockupCanvas({
   onLogoUploaded,
 }) {
   const canvasRef = useRef(null);
+  const dragStateRef = useRef(null);
+
   const [selectedSurface, setSelectedSurface] = useState('cylinder');
   const [previewFinish, setPreviewFinish] = useState(
     brandingMethod === 'sleeve_print' ? 'sleeve_print' : 'engraving'
   );
+  const [spotlightOn, setSpotlightOn] = useState(true);
   const [logoScale, setLogoScale] = useState(1);
+  const [logoOffsetX, setLogoOffsetX] = useState(0);
   const [logoOffsetY, setLogoOffsetY] = useState(0);
+  const [dragging, setDragging] = useState(false);
+
   const [localPreviewUrl, setLocalPreviewUrl] = useState('');
   const [uploading, setUploading] = useState(false);
   const [uploadMsg, setUploadMsg] = useState('');
   const [uploadError, setUploadError] = useState('');
 
-  // Auto-sync surface and finish when hamper items or brief branding changes
   useEffect(() => {
     const firstSurface = items[0]?.mockup_surface;
     if (firstSurface && ['cylinder', 'flat_box', 'notebook'].includes(firstSurface)) {
@@ -246,24 +259,24 @@ export default function LogoMockupCanvas({
 
     let zone;
     if (selectedSurface === 'cylinder') {
-      zone = drawCylinderFlask(ctx, w, h);
+      zone = drawCylinderFlask(ctx, w, h, spotlightOn);
     } else if (selectedSurface === 'notebook') {
-      zone = drawNotebook(ctx, w, h);
+      zone = drawNotebook(ctx, w, h, spotlightOn);
     } else {
-      zone = drawFlatBox(ctx, w, h);
+      zone = drawFlatBox(ctx, w, h, spotlightOn);
     }
 
     if (!effectiveLogoSrc) {
       ctx.save();
       ctx.strokeStyle = 'rgba(30, 77, 59, 0.45)';
       ctx.setLineDash([5, 4]);
-      ctx.strokeRect(zone.x, zone.y + logoOffsetY, zone.width, zone.height);
+      ctx.strokeRect(zone.x + logoOffsetX, zone.y + logoOffsetY, zone.width, zone.height);
       ctx.fillStyle = 'rgba(35, 26, 21, 0.65)';
       ctx.font = '600 12px "Plus Jakarta Sans", sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText(
         'Upload PNG/SVG or click Sample Logo',
-        zone.x + zone.width / 2,
+        zone.x + zone.width / 2 + logoOffsetX,
         zone.y + zone.height / 2 + 4 + logoOffsetY
       );
       ctx.restore();
@@ -276,7 +289,7 @@ export default function LogoMockupCanvas({
       const ratio = Math.min(zone.width / img.width, zone.height / img.height) * logoScale;
       const drawW = img.width * ratio;
       const drawH = img.height * ratio;
-      const dx = zone.x + (zone.width - drawW) / 2;
+      const dx = zone.x + (zone.width - drawW) / 2 + logoOffsetX;
       const dy = zone.y + (zone.height - drawH) / 2 + logoOffsetY;
 
       ctx.save();
@@ -288,13 +301,50 @@ export default function LogoMockupCanvas({
         ctx.shadowOffsetY = 1;
         ctx.drawImage(engraved, dx, dy, drawW, drawH);
       } else {
-        ctx.globalAlpha = 0.95;
+        ctx.globalAlpha = 0.96;
         ctx.drawImage(img, dx, dy, drawW, drawH);
       }
       ctx.restore();
     };
     img.src = effectiveLogoSrc;
-  }, [selectedSurface, previewFinish, logoScale, logoOffsetY, effectiveLogoSrc]);
+  }, [selectedSurface, previewFinish, spotlightOn, logoScale, logoOffsetX, logoOffsetY, effectiveLogoSrc]);
+
+  function handlePointerDown(e) {
+    dragStateRef.current = {
+      startX: e.clientX,
+      startY: e.clientY,
+      origX: logoOffsetX,
+      origY: logoOffsetY,
+    };
+    setDragging(true);
+  }
+
+  function handlePointerMove(e) {
+    if (!dragStateRef.current) return;
+    const dx = e.clientX - dragStateRef.current.startX;
+    const dy = e.clientY - dragStateRef.current.startY;
+    setLogoOffsetX(Math.max(-45, Math.min(45, Math.round(dragStateRef.current.origX + dx))));
+    setLogoOffsetY(Math.max(-32, Math.min(32, Math.round(dragStateRef.current.origY + dy))));
+  }
+
+  function handlePointerUp() {
+    dragStateRef.current = null;
+    setDragging(false);
+  }
+
+  function handleExportPng() {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    try {
+      const url = canvas.toDataURL('image/png');
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `kottravai-${selectedSurface}-${previewFinish}-mockup.png`;
+      a.click();
+    } catch {
+      setUploadError('Cross-origin image prevented PNG export; upload a local file or use Sample Logo.');
+    }
+  }
 
   async function uploadFileBlob(blob, filename) {
     setUploading(true);
@@ -338,16 +388,38 @@ export default function LogoMockupCanvas({
   }
 
   return (
-    <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-sm">
+    <div className="rounded-2xl border border-stone-200/90 bg-white p-4 shadow-heirloom">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="flex items-center gap-2 text-sm font-bold text-bark-900">
+          <h3 className="flex items-center gap-2 text-sm font-extrabold text-bark-900">
             <ImageIcon className="h-4 w-4 text-terracotta-600" />
             Studio Logo Mockup Stage
           </h3>
           <p className="text-[11px] text-bark-700">
-            Interactive brand placement &amp; surface preview before PO release.
+            Drag directly on the surface or use sliders before PO release.
           </p>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setSpotlightOn((v) => !v)}
+            className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-bold transition ${
+              spotlightOn
+                ? 'bg-bark-900 text-gold-100'
+                : 'border border-stone-200 bg-cream-50 text-bark-700'
+            }`}
+          >
+            <Sun className="h-3 w-3 text-gold-400" />
+            Spotlight
+          </button>
+          <button
+            type="button"
+            onClick={handleExportPng}
+            className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-cream-50 px-2 py-1 text-[10px] font-bold text-bark-800 hover:bg-cream-200"
+          >
+            <Download className="h-3 w-3 text-forest-700" />
+            Export PNG
+          </button>
         </div>
       </div>
 
@@ -398,9 +470,26 @@ export default function LogoMockupCanvas({
         })}
       </div>
 
-      {/* Canvas Preview */}
-      <div className="mt-3 overflow-hidden rounded-xl border border-stone-200 bg-cream-50 shadow-inner">
-        <canvas ref={canvasRef} width={440} height={260} className="h-auto w-full" />
+      {/* Interactive Drag Canvas */}
+      <div
+        className={`relative mt-3 overflow-hidden rounded-xl border border-stone-200 bg-cream-50 shadow-inner ${
+          dragging ? 'cursor-grabbing' : 'cursor-grab'
+        }`}
+      >
+        <canvas
+          ref={canvasRef}
+          width={440}
+          height={260}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerLeave={handlePointerUp}
+          className="h-auto w-full touch-none"
+        />
+        <span className="pointer-events-none absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-md bg-white/80 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-bark-700 backdrop-blur">
+          <Move className="h-2.5 w-2.5 text-terracotta-600" />
+          Drag to align ({logoOffsetX}, {logoOffsetY})
+        </span>
       </div>
 
       {/* Scale & Position Sliders */}
@@ -408,7 +497,7 @@ export default function LogoMockupCanvas({
         <label className="block">
           <span className="flex items-center justify-between font-semibold text-bark-800">
             <span className="inline-flex items-center gap-1">
-              <Sliders className="h-3 w-3 text-forest-700" /> Logo Scale
+              <Sliders className="h-3 w-3 text-forest-700" /> Scale
             </span>
             <span className="font-mono text-bark-700">{Math.round(logoScale * 100)}%</span>
           </span>
@@ -425,15 +514,13 @@ export default function LogoMockupCanvas({
 
         <label className="block">
           <span className="flex items-center justify-between font-semibold text-bark-800">
-            <span className="inline-flex items-center gap-1">
-              <MoveVertical className="h-3 w-3 text-terracotta-600" /> Vertical Offset
-            </span>
+            <span>Vertical Offset</span>
             <span className="font-mono text-bark-700">{logoOffsetY}px</span>
           </span>
           <input
             type="range"
-            min={-24}
-            max={24}
+            min={-32}
+            max={32}
             step={2}
             value={logoOffsetY}
             onChange={(e) => setLogoOffsetY(Number(e.target.value))}

@@ -18,7 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import ProductArtwork from './ProductArtwork';
-import { StaggerCard, StaggerGrid } from './MotionPrimitives';
+import { ShimmerSkeleton, StaggerGrid, TiltCard } from './MotionPrimitives';
 
 import { apiUrl } from '../utils/api';
 
@@ -75,12 +75,13 @@ export default function CatalogExplorer({
 }) {
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [selectedGst, setSelectedGst] = useState('all');
+  const [sortBy, setSortBy] = useState('featured');
   const [searchQuery, setSearchQuery] = useState('');
   const [storyProduct, setStoryProduct] = useState(null);
 
   const filteredProducts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return products.filter((p) => {
+    const filtered = products.filter((p) => {
       if (selectedCategory !== 'All' && p.category !== selectedCategory) return false;
       if (selectedGst !== 'all' && String(p.gst_rate) !== selectedGst) return false;
       if (!q) return true;
@@ -92,7 +93,20 @@ export default function CatalogExplorer({
         (p.tags || []).some((t) => t.toLowerCase().includes(q))
       );
     });
-  }, [products, selectedCategory, selectedGst, searchQuery]);
+    if (sortBy === 'price_asc') {
+      return [...filtered].sort((a, b) => a.price_paise - b.price_paise);
+    }
+    if (sortBy === 'esg_plastic') {
+      return [...filtered].sort((a, b) => (b.plastic_avoided_grams || 0) - (a.plastic_avoided_grams || 0));
+    }
+    if (sortBy === 'artisan_hrs') {
+      return [...filtered].sort((a, b) => (b.artisan_hours || 0) - (a.artisan_hours || 0));
+    }
+    if (sortBy === 'score') {
+      return [...filtered].sort((a, b) => (b.premium_score || 0) - (a.premium_score || 0));
+    }
+    return filtered;
+  }, [products, selectedCategory, selectedGst, sortBy, searchQuery]);
 
   const categoryCounts = useMemo(() => {
     const counts = { All: products.length };
@@ -216,7 +230,20 @@ export default function CatalogExplorer({
               ))}
             </div>
 
-            <div className="relative min-w-[240px]">
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value)}
+              aria-label="Sort catalog"
+              className="rounded-xl border border-stone-200 bg-cream-50/70 px-3 py-2 text-xs font-bold text-bark-800 focus:border-forest-600 focus:outline-none"
+            >
+              <option value="featured">Sort: Curated Order</option>
+              <option value="price_asc">Sort: Lowest Price</option>
+              <option value="esg_plastic">Sort: Highest ESG Plastic</option>
+              <option value="artisan_hrs">Sort: Highest Artisan Hrs</option>
+              <option value="score">Sort: Quality Score</option>
+            </select>
+
+            <div className="relative min-w-[220px]">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-bark-700" />
               <input
                 type="text"
@@ -241,8 +268,13 @@ export default function CatalogExplorer({
           {Array.from({ length: 6 }).map((_, idx) => (
             <div
               key={idx}
-              className="h-80 animate-pulse rounded-2xl border border-stone-200 bg-white p-5"
-            />
+              className="space-y-3 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm"
+            >
+              <ShimmerSkeleton className="h-36 w-full rounded-xl" />
+              <ShimmerSkeleton className="h-5 w-3/4 rounded-lg" />
+              <ShimmerSkeleton className="h-4 w-full rounded-lg" />
+              <ShimmerSkeleton className="h-10 w-full rounded-xl" />
+            </div>
           ))}
         </div>
       ) : filteredProducts.length === 0 ? (
@@ -262,9 +294,9 @@ export default function CatalogExplorer({
             const stockFillPct = Math.min(100, Math.round(((product.stock || 0) / 400) * 100));
 
             return (
-              <StaggerCard
+              <TiltCard
                 key={product._id}
-                className="flex flex-col justify-between rounded-2xl border border-stone-200 bg-white p-4 shadow-sm transition-shadow hover:border-terracotta-500/40 hover:shadow-lg"
+                className="flex flex-col justify-between rounded-2xl border border-stone-200/90 bg-white p-4 shadow-heirloom transition-shadow hover:border-terracotta-500/40"
               >
                 <div>
                   <div className="relative">
@@ -404,7 +436,7 @@ export default function CatalogExplorer({
                     </span>
                   </div>
                 </div>
-              </StaggerCard>
+              </TiltCard>
             );
           })}
         </StaggerGrid>
@@ -503,6 +535,24 @@ export default function CatalogExplorer({
                     </div>
                   </div>
                 </div>
+
+                {Array.isArray(storyProduct.price_slabs) && storyProduct.price_slabs.length > 0 && (
+                  <div className="mt-4 rounded-2xl border border-stone-200 bg-cream-50/70 p-3.5 text-xs">
+                    <div className="mb-2 font-bold text-bark-900">Volume Slab Price Ladder</div>
+                    <div className="space-y-1.5 font-mono text-[11px]">
+                      {storyProduct.price_slabs.map((slab, idx) => (
+                        <div key={idx} className="flex justify-between rounded-lg bg-white px-2.5 py-1.5 ring-1 ring-stone-200/70">
+                          <span className="text-bark-700">
+                            {slab.min_qty} – {slab.max_qty ? slab.max_qty : '∞'} units
+                          </span>
+                          <span className="font-bold text-terracotta-700">
+                            {formatINR(slab.unit_price_paise)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
 
               <button

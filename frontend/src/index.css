@@ -4,12 +4,41 @@
 
 body {
   background-color: #faf5ec;
+  background-image:
+    radial-gradient(at 14% 8%, rgba(196, 92, 62, 0.07) 0px, transparent 42%),
+    radial-gradient(at 88% 12%, rgba(27, 69, 52, 0.08) 0px, transparent 45%),
+    repeating-linear-gradient(
+      0deg,
+      rgba(53, 41, 34, 0.015) 0px,
+      rgba(53, 41, 34, 0.015) 1px,
+      transparent 1px,
+      transparent 16px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      rgba(53, 41, 34, 0.012) 0px,
+      rgba(53, 41, 34, 0.012) 1px,
+      transparent 1px,
+      transparent 16px
+    );
   color: #231a15;
   font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+.glass-surface {
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.glass-linen {
+  background: rgba(253, 251, 247, 0.88);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }
 
 @keyframes scan-beam {
@@ -22,5 +51,20 @@ body {
 }
 
 .animate-scan-beam {
-  animation: scan-beam 1.6s ease-in-out infinite;
+  animation: scan-beam 1.4s ease-in-out infinite;
+}
+
+@keyframes shimmer-slide {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.animate-shimmer {
+  background: linear-gradient(90deg, #f2e8d8 25%, #fdfbf7 50%, #f2e8d8 75%);
+  background-size: 200% 100%;
+  animation: shimmer-slide 1.5s infinite linear;
 }

@@ -17,9 +17,11 @@ import {
 import ProductArtwork from './ProductArtwork';
 import { formatINR } from './CatalogExplorer';
 import { AnimatedNumber } from './MotionPrimitives';
+import { useToast } from './ToastProvider';
 import { apiUrl } from '../utils/api';
 
 export default function ArtisanPortal({ onDataUpdated }) {
+  const { addToast } = useToast();
   const [clusters, setClusters] = useState([]);
   const [selectedGroup, setSelectedGroup] = useState('');
   const [selectedSkuId, setSelectedSkuId] = useState('');
@@ -111,6 +113,11 @@ export default function ArtisanPortal({ onDataUpdated }) {
           ? `Logged +${stockDelta} handcrafted units into ready stock for ${activeCluster.artisan_group}.`
           : `Updated workshop output to ${data.products[0]?.daily_capacity}/day — Buyer Studio delivery engine synced live.`
       );
+      addToast({
+        title: stockDelta != null ? `+${stockDelta} Units Logged` : 'Workshop Capacity Synced',
+        message: `${activeCluster.artisan_group} updated live in MongoDB.`,
+        variant: 'success',
+      });
       await fetchClusters(true);
       if (onDataUpdated) await onDataUpdated();
     } catch (err) {
@@ -144,6 +151,11 @@ export default function ArtisanPortal({ onDataUpdated }) {
       setNotice(
         `Published workshop update & artisan story for ${activeCluster.artisan_group} — live on QR Impact Passports.`
       );
+      addToast({
+        title: 'Published to QR Impact Passports',
+        message: activeCluster.artisan_group,
+        variant: 'info',
+      });
       await fetchClusters(true);
       if (onDataUpdated) await onDataUpdated();
     } catch (err) {
@@ -188,6 +200,45 @@ export default function ArtisanPortal({ onDataUpdated }) {
           </div>
         </div>
       </section>
+
+      {/* Cluster Telemetry Tiles Strip */}
+      {clusters.length > 0 && (
+        <section className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+          {clusters.slice(0, 8).map((c) => {
+            const active = c.artisan_group === selectedGroup;
+            return (
+              <motion.button
+                key={c.artisan_group}
+                type="button"
+                whileHover={{ y: -2 }}
+                whileTap={{ scale: 0.98 }}
+                onClick={() => syncSelection(c)}
+                className={`rounded-2xl border p-3.5 text-left transition ${
+                  active
+                    ? 'border-terracotta-500 bg-white shadow-heirloom ring-2 ring-terracotta-500/20'
+                    : 'border-stone-200 bg-white/85 hover:bg-white'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate text-xs font-extrabold text-bark-900">
+                    {c.artisan_group}
+                  </span>
+                  <span
+                    className={`h-2 w-2 shrink-0 rounded-full ${
+                      c.total_ready_stock > 0 ? 'bg-emerald-500' : 'bg-amber-500'
+                    }`}
+                  />
+                </div>
+                <div className="mt-1 truncate text-[10px] text-forest-700">{c.artisan_location}</div>
+                <div className="mt-2 flex items-center justify-between font-mono text-[11px]">
+                  <span className="font-semibold text-bark-800">{c.total_ready_stock} stock</span>
+                  <span className="font-bold text-terracotta-700">{c.avg_daily_capacity}/d</span>
+                </div>
+              </motion.button>
+            );
+          })}
+        </section>
+      )}
 
       {/* Cluster Selector Bar */}
       <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-stone-200 bg-white p-4 shadow-sm">
@@ -325,7 +376,17 @@ export default function ArtisanPortal({ onDataUpdated }) {
                       <Gauge className="h-4 w-4 text-terracotta-600" />
                       Daily Workshop Output Capacity (units/working day)
                     </span>
-                    <span className="font-mono font-bold text-forest-800">{dailyCapInput} units/day</span>
+                    <span className="font-mono font-bold text-forest-800">
+                      {dailyCapInput} units/day ·{' '}
+                      <span className="text-terracotta-700">
+                        Est. 500u lead: ~
+                        {Math.ceil(
+                          Math.max(0, 500 - (activeCluster.total_ready_stock || 0)) /
+                            Math.max(1, Number(dailyCapInput) || 1)
+                        ) + 10}
+                        d
+                      </span>
+                    </span>
                   </div>
                   <div className="mt-2.5 flex items-center gap-3">
                     <input
