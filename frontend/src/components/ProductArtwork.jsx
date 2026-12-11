@@ -76,11 +76,8 @@ function resolveProductPhoto({ name, category, imageUrl }) {
   }
 
   const key = String(name || '').trim().toLowerCase();
-  if (SKU_PHOTO_MAP[key]) {
-    return SKU_PHOTO_MAP[key];
-  }
+  if (SKU_PHOTO_MAP[key]) return SKU_PHOTO_MAP[key];
 
-  // Slug / partial keyword match for edited SKU names
   for (const [knownName, url] of Object.entries(SKU_PHOTO_MAP)) {
     const firstWord = knownName.split(' ')[0];
     if (key && (key.includes(knownName) || (firstWord.length > 4 && key.includes(firstWord)))) {
@@ -92,7 +89,6 @@ function resolveProductPhoto({ name, category, imageUrl }) {
     return CATEGORY_FALLBACK_PHOTOS[category];
   }
 
-  // Deterministic hash pick from curated studio gallery
   let hash = 0;
   for (let i = 0; i < key.length; i += 1) {
     hash = (hash * 31 + key.charCodeAt(i)) % ALL_PHOTO_LIST.length;
@@ -105,7 +101,6 @@ export default function ProductArtwork({
   category = 'Desk',
   name = '',
   imageUrl = null,
-  compact = false,
   className = '',
 }) {
   const effectiveName = product?.name || name;
@@ -127,21 +122,16 @@ export default function ProductArtwork({
   }, [primarySrc]);
 
   return (
-    <div className={`group relative h-full w-full overflow-hidden bg-[#0A120E] ${className}`}>
+    <div className={`relative h-full w-full overflow-hidden bg-[#F3F4F6] ${className}`}>
       <img
         src={src}
         alt={effectiveName || effectiveCategory || 'Kottravai artisan product'}
         loading="lazy"
         onError={() => {
-          if (src !== fallbackSrc) {
-            setSrc(fallbackSrc);
-          }
+          if (src !== fallbackSrc) setSrc(fallbackSrc);
         }}
-        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+        className="h-full w-full object-cover transition-transform duration-150 group-hover:scale-[1.03]"
       />
-      {!compact && (
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#060A08]/80 via-transparent to-transparent" />
-      )}
     </div>
   );
 }

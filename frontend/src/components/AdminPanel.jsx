@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
 import {
   ShieldCheck,
   Lock,
@@ -23,12 +22,7 @@ import {
 import ProductArtwork from './ProductArtwork';
 import { useToast } from './ToastProvider';
 import { apiUrl } from '../utils/api';
-import {
-  AnimatedCheckmark,
-  AnimatedNumber,
-  MagneticButton,
-  SpotlightCard,
-} from './MotionPrimitives';
+import { AnimatedCheckmark, AnimatedNumber } from './MotionPrimitives';
 
 const MILESTONE_STEPS = [
   'Approved',
@@ -70,20 +64,17 @@ export default function AdminPanel({
   const [priceEditsMap, setPriceEditsMap] = useState({});
   const [savingQuoteId, setSavingQuoteId] = useState('');
 
-  // Catalog & Settings local states
   const [settingsDraft, setSettingsDraft] = useState(null);
   const [savingSettings, setSavingSettings] = useState(false);
   const [brandingDrafts, setBrandingDrafts] = useState({});
   const [productDrafts, setProductDrafts] = useState({});
   const [uploadingPhotoId, setUploadingPhotoId] = useState('');
 
-  // Slabs Modal
   const [slabProduct, setSlabProduct] = useState(null);
   const [slabsDraft, setSlabsDraft] = useState([]);
   const [loadingSlabs, setLoadingSlabs] = useState(false);
   const [savingSlabs, setSavingSlabs] = useState(false);
 
-  // Add New Product Modal
   const [showNewProduct, setShowNewProduct] = useState(false);
   const [newProd, setNewProd] = useState({
     name: '',
@@ -198,7 +189,7 @@ export default function AdminPanel({
       sessionStorage.setItem('kottravai_admin_token', data.token);
       setAdminToken(data.token);
       setPassword('');
-      addToast('Signed in to Kottravai Admin Gatekeeper', 'success');
+      addToast('Signed in to Kottravai Admin Portal', 'success');
     } catch (err) {
       setAuthError(err.message);
     } finally {
@@ -231,7 +222,7 @@ export default function AdminPanel({
         }
         throw new Error(data.error || 'Release blocked by Gatekeeper');
       }
-      addToast(`Quote ${data.quote.quote_number} verified & PDF released!`, 'success');
+      addToast(`Quote ${data.quote.quote_number} verified & PDF released`, 'success');
       onQuoteReleased?.(data.quote);
       await loadQuotes();
     } catch (err) {
@@ -268,9 +259,7 @@ export default function AdminPanel({
       const res = await authFetch(`/api/quotes/${quote._id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          item_unit_prices: edits,
-        }),
+        body: JSON.stringify({ item_unit_prices: edits }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to update quote');
@@ -326,7 +315,7 @@ export default function AdminPanel({
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to save settings');
-      addToast('Global tax, freight & lead-time settings saved!', 'success');
+      addToast('Global tax, freight & lead-time settings saved', 'success');
       onDataUpdated?.();
     } catch (err) {
       addToast(err.message, 'error');
@@ -350,7 +339,7 @@ export default function AdminPanel({
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Branding update failed');
-      addToast('Branding rate updated!', 'success');
+      addToast('Branding rate updated', 'success');
       onDataUpdated?.();
     } catch (err) {
       addToast(err.message, 'error');
@@ -374,7 +363,7 @@ export default function AdminPanel({
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to update SKU');
-      addToast('SKU updated & volume slabs synced!', 'success');
+      addToast('SKU updated & volume slabs synced', 'success');
       onDataUpdated?.();
     } catch (err) {
       addToast(err.message, 'error');
@@ -406,7 +395,7 @@ export default function AdminPanel({
       const putData = await putRes.json();
       if (!putRes.ok) throw new Error(putData.error || 'Failed to save product image');
 
-      addToast('Product photo uploaded & SKU marked Verified!', 'success');
+      addToast('Product photo uploaded & SKU verified', 'success');
       onDataUpdated?.();
     } catch (err) {
       addToast(err.message, 'error');
@@ -512,98 +501,76 @@ export default function AdminPanel({
     return { total, pending, releasedValuePaise, skus: products.length };
   }, [quotes, products.length]);
 
-  // Split-Card Executive Sign-In Screen
+  // Clean White Sign-In Card
   if (!adminToken) {
     return (
-      <div className="mx-auto max-w-4xl px-4 sm:px-6 py-12">
-        <div className="grid grid-cols-1 md:grid-cols-12 rounded-3xl overflow-hidden border border-white/15 bg-[#0A110E] shadow-obsidian">
-          <div className="md:col-span-6 p-8 bg-gradient-to-br from-[#0F2119] to-[#080E0B] border-b md:border-b-0 md:border-r border-white/10 flex flex-col justify-between space-y-6">
-            <div className="space-y-3">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/35 bg-emerald-500/15 px-3 py-1 text-[11px] font-semibold text-emerald-200">
-                <ShieldCheck className="h-3.5 w-3.5" /> Human-in-the-Loop Gatekeeper
-              </span>
-              <h2 className="font-display text-3xl font-bold text-white">
-                Kottravai Admin Portal
-              </h2>
-              <p className="text-xs text-zinc-300 leading-relaxed">
-                Protected with signed JWT sessions and bcrypt verification. Re-check live artisan stock, override pricing, mint Unicode ₹ PDFs, and manage GST &amp; freight rules.
-              </p>
+      <div className="mx-auto max-w-md px-4 py-14">
+        <form
+          onSubmit={handleLogin}
+          className="rounded-2xl border border-stone-200 bg-white p-8 shadow-card space-y-5"
+        >
+          <div className="space-y-2 text-center">
+            <div className="mx-auto h-11 w-11 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-800">
+              <ShieldCheck className="h-6 w-6" />
             </div>
-            <div className="space-y-2 text-[11px] font-mono text-zinc-400">
-              <p className="flex items-center gap-2">
-                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" /> Live Catalog &amp; Slab Pricing Sync
-              </p>
-              <p className="flex items-center gap-2">
-                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" /> Atomic Stock &amp; Cancel Rollback
-              </p>
-              <p className="flex items-center gap-2">
-                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" /> Bulk Order Milestone Tracker
-              </p>
+            <h1 className="font-display text-2xl font-bold text-gray-900">
+              Kottravai Admin Sign In
+            </h1>
+            <p className="text-xs text-gray-500">
+              Review quotes, release official PDFs, and update catalog pricing
+            </p>
+          </div>
+
+          <div>
+            <label className="block text-sm font-semibold text-gray-800 mb-1.5">
+              Admin Password
+            </label>
+            <div className="relative">
+              <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+              <input
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Enter admin password"
+                required
+                className="w-full rounded-lg border border-stone-300 bg-white pl-10 pr-4 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-emerald-700 focus:outline-none"
+              />
             </div>
           </div>
 
-          <form onSubmit={handleLogin} className="md:col-span-6 p-8 flex flex-col justify-center space-y-5">
-            <div>
-              <span className="text-[10px] font-mono uppercase tracking-widest text-champagne-300">
-                Admin Authentication
-              </span>
-              <h3 className="text-xl font-bold text-white mt-1">Sign In to Continue</h3>
-            </div>
+          {authError && (
+            <p className="text-xs text-red-600 flex items-center gap-1.5">
+              <AlertTriangle className="h-4 w-4 shrink-0" /> {authError}
+            </p>
+          )}
 
-            <div>
-              <label className="block text-[11px] font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
-                Admin Password
-              </label>
-              <div className="relative">
-                <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-500" />
-                <input
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Enter admin password"
-                  required
-                  className="w-full rounded-xl border border-white/15 bg-black/50 pl-10 pr-4 py-2.5 text-sm text-white placeholder:text-zinc-500 focus:border-emerald-400 focus:outline-none"
-                />
-              </div>
-            </div>
-
-            {authError && (
-              <p className="text-xs text-rose-400 flex items-center gap-1.5">
-                <AlertTriangle className="h-3.5 w-3.5" /> {authError}
-              </p>
-            )}
-
-            <MagneticButton
-              type="submit"
-              disabled={loggingIn}
-              className="w-full rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-400 text-obsidian-950 font-bold py-2.5 text-sm shadow-emeraldGlow"
-            >
-              {loggingIn ? 'Verifying JWT...' : 'Unlock Admin Gatekeeper'}
-            </MagneticButton>
-          </form>
-        </div>
+          <button
+            type="submit"
+            disabled={loggingIn}
+            className="w-full rounded-xl bg-emerald-900 hover:bg-emerald-800 text-white font-semibold py-2.5 text-sm transition-colors"
+          >
+            {loggingIn ? 'Signing In...' : 'Sign In'}
+          </button>
+        </form>
       </div>
     );
   }
 
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-6 py-8 space-y-7">
-      {/* Top Bar + 4 KPI Summary Cards */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <span className="text-[11px] font-mono uppercase tracking-wider text-emerald-400">
-            Admin Gatekeeper &amp; Fulfillment Console
-          </span>
-          <h2 className="font-display text-2xl sm:text-3xl font-bold text-white">
-            Operations Control Tower
-          </h2>
+          <span className="text-xs font-semibold text-emerald-800">Admin Operations</span>
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-gray-900">
+            Quote Review &amp; Catalog Manager
+          </h1>
         </div>
 
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={loadQuotes}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.04] hover:bg-white/[0.08] px-3.5 py-2 text-xs font-semibold text-zinc-200"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white hover:bg-stone-50 px-3.5 py-2 text-xs font-semibold text-gray-700"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loadingQuotes ? 'animate-spin' : ''}`} />
             Refresh
@@ -611,7 +578,7 @@ export default function AdminPanel({
           <button
             type="button"
             onClick={handleLogout}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-rose-400/30 bg-rose-500/10 hover:bg-rose-500/20 px-3.5 py-2 text-xs font-semibold text-rose-200"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 px-3.5 py-2 text-xs font-semibold text-red-700"
           >
             <LogOut className="h-3.5 w-3.5" /> Sign Out
           </button>
@@ -621,24 +588,22 @@ export default function AdminPanel({
       {/* 4 KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[
-          { label: 'Total Quotes', val: kpiStats.total, accent: 'text-white' },
-          { label: 'Pending Release', val: kpiStats.pending, accent: 'text-amber-300' },
+          { label: 'Total Quotes', val: kpiStats.total, color: 'text-gray-900' },
+          { label: 'Pending Release', val: kpiStats.pending, color: 'text-amber-700' },
           {
             label: 'Released Order Value',
             isCurrency: true,
             val: kpiStats.releasedValuePaise / 100,
-            accent: 'text-emerald-300',
+            color: 'text-emerald-800',
           },
-          { label: 'Active Catalog SKUs', val: kpiStats.skus, accent: 'text-champagne-300' },
+          { label: 'Active Catalog SKUs', val: kpiStats.skus, color: 'text-gray-900' },
         ].map((kpi) => (
-          <SpotlightCard
+          <div
             key={kpi.label}
-            className="rounded-2xl border border-white/10 bg-[#0B120F]/90 p-4"
+            className="rounded-xl border border-stone-200 bg-white p-4 shadow-card"
           >
-            <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-400">
-              {kpi.label}
-            </span>
-            <p className={`font-mono text-2xl font-bold mt-1 ${kpi.accent}`}>
+            <span className="text-xs font-medium text-gray-500">{kpi.label}</span>
+            <p className={`font-mono text-2xl font-bold mt-1 ${kpi.color}`}>
               {kpi.isCurrency && '₹'}
               <AnimatedNumber
                 value={kpi.val}
@@ -649,12 +614,12 @@ export default function AdminPanel({
                 }
               />
             </p>
-          </SpotlightCard>
+          </div>
         ))}
       </div>
 
-      {/* Segmented Tab Switcher */}
-      <div className="inline-flex rounded-2xl border border-white/10 bg-white/[0.03] p-1 gap-1">
+      {/* Tabs */}
+      <div className="inline-flex rounded-xl border border-stone-200 bg-white p-1 gap-1 shadow-card">
         {[
           { id: 'quotes', label: `Quote Review & Orders (${quotes.length})`, icon: FileText },
           { id: 'catalog', label: 'Catalog, Slabs & GST Settings', icon: Sliders },
@@ -666,30 +631,25 @@ export default function AdminPanel({
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`relative rounded-xl px-4 py-2 text-xs font-semibold flex items-center gap-2 transition-colors ${
-                active ? 'text-white' : 'text-zinc-400 hover:text-zinc-200'
+              className={`rounded-lg px-4 py-2 text-xs sm:text-sm font-semibold flex items-center gap-2 transition-colors ${
+                active
+                  ? 'bg-emerald-900 text-white'
+                  : 'text-gray-600 hover:text-gray-900'
               }`}
             >
-              {active && (
-                <motion.span
-                  layoutId="adminTabPill"
-                  transition={{ type: 'spring', stiffness: 400, damping: 32 }}
-                  className="absolute inset-0 rounded-xl bg-emerald-500/20 border border-emerald-400/40"
-                />
-              )}
-              <Icon className="relative z-10 h-3.5 w-3.5" />
-              <span className="relative z-10">{tab.label}</span>
+              <Icon className="h-4 w-4" />
+              <span>{tab.label}</span>
             </button>
           );
         })}
       </div>
 
-      {/* TAB 1: QUOTE REVIEW QUEUE & BULK ORDER MILESTONES */}
+      {/* TAB 1: QUOTE QUEUE */}
       {activeTab === 'quotes' && (
         <div className="space-y-5">
           {quotes.length === 0 ? (
-            <div className="rounded-2xl border border-white/10 bg-[#0B120F]/90 p-10 text-center text-xs text-zinc-400">
-              No saved quotes yet. Generate a brief in Buyer Studio and save a Draft Quote!
+            <div className="rounded-2xl border border-stone-200 bg-white p-10 text-center text-sm text-gray-500">
+              No saved quotes yet. Generate a quote in Quote Studio to inspect and release it here.
             </div>
           ) : (
             quotes.map((q) => {
@@ -702,42 +662,41 @@ export default function AdminPanel({
               return (
                 <div
                   key={q._id}
-                  className="rounded-3xl border border-white/10 bg-[#0B120F]/95 p-6 space-y-5 shadow-obsidian"
+                  className="rounded-2xl border border-stone-200 bg-white p-6 space-y-5 shadow-card"
                 >
-                  {/* Quote Header */}
-                  <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-white/10 pb-4">
+                  <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-stone-200 pb-4">
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-sm font-bold text-champagne-300">
+                        <span className="font-mono text-sm font-bold text-gray-900">
                           {q.quote_number}
                         </span>
-                        <span className="font-mono text-[10px] rounded bg-white/10 px-2 py-0.5 text-zinc-300">
+                        <span className="font-mono text-xs rounded bg-stone-100 px-2 py-0.5 text-gray-700">
                           v{q.version || 1}
                         </span>
                         <span
-                          className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                          className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                             q.status === 'Draft'
-                              ? 'bg-amber-500/20 text-amber-300 border border-amber-400/35'
+                              ? 'bg-amber-50 text-amber-800 border border-amber-200'
                               : q.status === 'Cancelled'
-                              ? 'bg-rose-500/20 text-rose-300 border border-rose-400/35'
-                              : 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/35'
+                              ? 'bg-red-50 text-red-700 border border-red-200'
+                              : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
                           }`}
                         >
                           {q.status}
                         </span>
                         {q.batch_label && (
-                          <span className="rounded-full bg-champagne-500/15 border border-champagne-400/30 px-2.5 py-0.5 text-[10px] text-champagne-200">
+                          <span className="rounded-full bg-stone-100 border border-stone-200 px-2.5 py-0.5 text-xs font-medium text-gray-700">
                             {q.batch_label}
                           </span>
                         )}
                       </div>
-                      <h3 className="text-lg font-bold text-white">
+                      <h3 className="text-lg font-bold text-gray-900">
                         {q.client_name} · {q.quantity} Hampers
                       </h3>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-xl font-bold text-emerald-300 mr-2">
+                      <span className="font-mono text-xl font-bold text-emerald-800 mr-2">
                         ₹{formatINR(q.pricing_breakdown?.grand_total_paise)}
                       </span>
 
@@ -745,9 +704,9 @@ export default function AdminPanel({
                         <button
                           type="button"
                           onClick={() => onOpenImpactPassport?.(q.share_token)}
-                          className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.05] hover:bg-white/[0.1] px-3 py-2 text-xs font-semibold text-zinc-200"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white hover:bg-stone-50 px-3 py-2 text-xs font-semibold text-gray-800"
                         >
-                          <ExternalLink className="h-3.5 w-3.5 text-champagne-300" />
+                          <ExternalLink className="h-3.5 w-3.5 text-emerald-700" />
                           Passport
                         </button>
                       )}
@@ -757,7 +716,7 @@ export default function AdminPanel({
                           href={apiUrl(`/api/quotes/shared/${encodeURIComponent(q.share_token)}/pdf`)}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/35 bg-emerald-500/15 hover:bg-emerald-500/25 px-3 py-2 text-xs font-semibold text-emerald-200"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-3 py-2 text-xs font-semibold text-emerald-900"
                         >
                           <Download className="h-3.5 w-3.5" /> PDF
                         </a>
@@ -765,8 +724,8 @@ export default function AdminPanel({
                     </div>
                   </div>
 
-                  {/* Gatekeeper Validation LEDs */}
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-[11px]">
+                  {/* Gatekeeper Validation Checks */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
                     {[
                       { label: 'Live Stock Check', ok: !blockedReasons },
                       {
@@ -778,28 +737,26 @@ export default function AdminPanel({
                         ok: Boolean(q.pricing_breakdown?.tax_split?.type),
                       },
                       {
-                        label: 'Working Days Lead Time',
+                        label: 'Working Days Computed',
                         ok: Boolean(q.delivery_estimate?.total_working_days),
                       },
                     ].map((led) => (
                       <div
                         key={led.label}
-                        className="rounded-xl border border-white/10 bg-black/40 px-3 py-2 flex items-center gap-2"
+                        className="rounded-lg border border-stone-200 bg-[#FAF8F5] px-3 py-2 flex items-center gap-2"
                       >
                         <span
                           className={`h-2 w-2 rounded-full ${
-                            led.ok
-                              ? 'bg-emerald-400 shadow-[0_0_8px_#10B981]'
-                              : 'bg-rose-400 shadow-[0_0_8px_#F43F5E]'
+                            led.ok ? 'bg-emerald-600' : 'bg-red-600'
                           }`}
                         />
-                        <span className="text-zinc-300 truncate">{led.label}</span>
+                        <span className="text-gray-700 truncate font-medium">{led.label}</span>
                       </div>
                     ))}
                   </div>
 
                   {blockedReasons && (
-                    <div className="rounded-2xl border border-rose-500/40 bg-rose-500/10 p-4 space-y-2 text-xs text-rose-200">
+                    <div className="rounded-xl border border-red-200 bg-red-50 p-4 space-y-2 text-xs text-red-900">
                       <p className="font-bold">Gatekeeper Blocked Release:</p>
                       <ul className="list-disc pl-5 space-y-0.5">
                         {blockedReasons.map((r, i) => (
@@ -809,34 +766,34 @@ export default function AdminPanel({
                       <button
                         type="button"
                         onClick={() => handleReleaseQuote(q._id, true)}
-                        className="rounded-lg border border-amber-400/50 bg-amber-500/20 px-3 py-1.5 text-xs font-bold text-amber-200"
+                        className="rounded-lg border border-amber-400 bg-amber-100 px-3 py-1.5 text-xs font-bold text-amber-950"
                       >
                         Force Override &amp; Release Anyway
                       </button>
                     </div>
                   )}
 
-                  {/* Line Items with Inline Price Override */}
-                  <div className="rounded-2xl border border-white/10 bg-black/35 overflow-hidden">
-                    <table className="w-full text-xs">
-                      <thead className="bg-white/[0.04] text-zinc-400 font-mono">
+                  {/* Items Table */}
+                  <div className="rounded-xl border border-stone-200 overflow-hidden">
+                    <table className="w-full text-sm">
+                      <thead className="bg-stone-50 text-gray-600">
                         <tr>
-                          <th className="px-4 py-2.5 text-left">Item</th>
-                          <th className="px-4 py-2.5 text-left">HSN / GST</th>
-                          <th className="px-4 py-2.5 text-right">Unit Price (₹)</th>
+                          <th className="px-4 py-2.5 text-left font-semibold">Item</th>
+                          <th className="px-4 py-2.5 text-left font-semibold">HSN / GST</th>
+                          <th className="px-4 py-2.5 text-right font-semibold">Unit Price (₹)</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-white/10">
+                      <tbody className="divide-y divide-stone-200">
                         {(q.items || []).map((item) => {
                           const editedVal =
                             priceEditsMap[q._id]?.[item.product_id] ??
                             Math.round((item.unit_price_paise || 0) / 100);
                           return (
                             <tr key={item.product_id}>
-                              <td className="px-4 py-2.5 text-zinc-100 font-medium">
+                              <td className="px-4 py-2.5 text-gray-900 font-medium">
                                 {item.name}
                               </td>
-                              <td className="px-4 py-2.5 font-mono text-zinc-400">
+                              <td className="px-4 py-2.5 font-mono text-xs text-gray-600">
                                 {item.hsn} · {item.gst_rate}%
                               </td>
                               <td className="px-4 py-2.5 text-right">
@@ -854,10 +811,10 @@ export default function AdminPanel({
                                         },
                                       }));
                                     }}
-                                    className="w-24 rounded-lg border border-white/15 bg-black/50 px-2 py-1 text-right font-mono text-xs text-emerald-300"
+                                    className="w-24 rounded-lg border border-stone-300 bg-white px-2.5 py-1 text-right font-mono text-xs text-gray-900"
                                   />
                                 ) : (
-                                  <span className="font-mono text-emerald-300">
+                                  <span className="font-mono font-semibold text-gray-900">
                                     ₹{formatINR(item.unit_price_paise)}
                                   </span>
                                 )}
@@ -869,8 +826,8 @@ export default function AdminPanel({
                     </table>
                   </div>
 
-                  {/* Admin Actions / Order Milestone Stepper */}
-                  <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+                  {/* Actions / Milestones */}
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                     {isDraftOrReleased ? (
                       <div className="flex flex-wrap items-center gap-2">
                         {priceEditsMap[q._id] && (
@@ -878,7 +835,7 @@ export default function AdminPanel({
                             type="button"
                             disabled={savingQuoteId === q._id}
                             onClick={() => handleSaveQuoteEdits(q)}
-                            className="inline-flex items-center gap-1.5 rounded-xl border border-champagne-400/40 bg-champagne-500/15 px-3.5 py-2 text-xs font-semibold text-champagne-200"
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-semibold text-amber-900"
                           >
                             <Save className="h-3.5 w-3.5" /> Save Price Override
                           </button>
@@ -887,33 +844,33 @@ export default function AdminPanel({
                           type="button"
                           disabled={savingQuoteId === q._id}
                           onClick={() => handleSyncCatalogPrices(q)}
-                          className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.05] hover:bg-white/[0.1] px-3.5 py-2 text-xs font-semibold text-zinc-200"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white hover:bg-stone-50 px-3.5 py-2 text-xs font-semibold text-gray-800"
                         >
                           <RefreshCw className="h-3.5 w-3.5" /> Sync Latest Catalog Prices
                         </button>
-                        <MagneticButton
+                        <button
                           type="button"
                           disabled={releasingId === q._id}
                           onClick={() => handleReleaseQuote(q._id, false)}
-                          className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-400 text-obsidian-950 font-bold px-4 py-2 text-xs shadow-emeraldGlow"
+                          className="inline-flex items-center gap-2 rounded-lg bg-emerald-900 hover:bg-emerald-800 text-white font-semibold px-4 py-2 text-xs"
                         >
                           <ShieldCheck className="h-4 w-4" />
                           {releasingId === q._id
                             ? 'Verifying & Minting PDF...'
                             : 'Re-Check & Release Quote'}
-                        </MagneticButton>
+                        </button>
                       </div>
                     ) : (
                       <div className="w-full space-y-2.5">
-                        <div className="flex items-center justify-between text-[11px] font-mono text-zinc-400">
-                          <span className="inline-flex items-center gap-1 text-emerald-300">
-                            <Truck className="h-3.5 w-3.5" /> Bulk Order Fulfillment Pipeline
+                        <div className="flex items-center justify-between text-xs text-gray-600">
+                          <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-800">
+                            <Truck className="h-4 w-4" /> Order Milestone Tracker
                           </span>
                           {q.status !== 'Cancelled' && (
                             <button
                               type="button"
                               onClick={() => handleStatusChange(q._id, 'Cancelled')}
-                              className="text-rose-400 hover:underline"
+                              className="text-red-600 font-semibold hover:underline"
                             >
                               Cancel &amp; Rollback Stock
                             </button>
@@ -927,13 +884,13 @@ export default function AdminPanel({
                                 key={st}
                                 type="button"
                                 onClick={() => handleStatusChange(q._id, st)}
-                                className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold border transition-all ${
+                                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold border transition-colors ${
                                   done
-                                    ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-200'
-                                    : 'border-white/10 bg-white/[0.03] text-zinc-400 hover:text-zinc-200'
+                                    ? 'border-emerald-700 bg-emerald-50 text-emerald-900'
+                                    : 'border-stone-300 bg-white text-gray-600 hover:bg-stone-50'
                                 }`}
                               >
-                                {done && <AnimatedCheckmark className="h-3 w-3 text-emerald-300" />}
+                                {done && <AnimatedCheckmark className="h-3.5 w-3.5 text-emerald-700" />}
                                 {st}
                               </button>
                             );
@@ -949,61 +906,58 @@ export default function AdminPanel({
         </div>
       )}
 
-      {/* TAB 2: CATALOG, SLABS, BRANDING & GLOBAL SETTINGS */}
+      {/* TAB 2: CATALOG, SLABS & SETTINGS */}
       {activeTab === 'catalog' && (
         <div className="space-y-8">
-          {/* Global Settings Form */}
           {settingsDraft && (
             <form
               onSubmit={handleSaveSettings}
-              className="rounded-3xl border border-white/10 bg-[#0B120F]/95 p-6 space-y-5"
+              className="rounded-2xl border border-stone-200 bg-white p-6 space-y-5 shadow-card"
             >
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-200 pb-3">
                 <div>
-                  <span className="text-[10px] font-mono uppercase tracking-wider text-champagne-300">
-                    Engine Rules &amp; Logistics
-                  </span>
-                  <h3 className="text-lg font-bold text-white">
+                  <span className="text-xs font-semibold text-emerald-800">Engine Rules</span>
+                  <h3 className="text-lg font-bold text-gray-900">
                     Global GST Mode, Freight &amp; Lead-Time Settings
                   </h3>
                 </div>
-                <MagneticButton
+                <button
                   type="submit"
                   disabled={savingSettings}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-obsidian-950 font-bold px-4 py-2 text-xs"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-900 hover:bg-emerald-800 text-white font-semibold px-4 py-2 text-xs"
                 >
                   <Save className="h-3.5 w-3.5" />
-                  {savingSettings ? 'Saving...' : 'Save Global Settings'}
-                </MagneticButton>
+                  {savingSettings ? 'Saving...' : 'Save Settings'}
+                </button>
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
                 <div>
-                  <label className="block text-zinc-400 mb-1">GST Mode</label>
+                  <label className="block font-semibold text-gray-700 mb-1">GST Mode</label>
                   <select
                     value={settingsDraft.gst_mode}
                     onChange={(e) =>
                       setSettingsDraft({ ...settingsDraft, gst_mode: e.target.value })
                     }
-                    className="w-full rounded-xl border border-white/15 bg-[#0B120F] px-3 py-2 text-white"
+                    className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-gray-900"
                   >
                     <option value="bundled">Bundled (Highest Item Rate)</option>
                     <option value="itemised">Itemised HSN Billing</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block text-zinc-400 mb-1">Packaging / Hamper (₹)</label>
+                  <label className="block font-semibold text-gray-700 mb-1">Packaging / Hamper (₹)</label>
                   <input
                     type="number"
                     value={settingsDraft.packaging_cost_rupees}
                     onChange={(e) =>
                       setSettingsDraft({ ...settingsDraft, packaging_cost_rupees: e.target.value })
                     }
-                    className="w-full rounded-xl border border-white/15 bg-black/50 px-3 py-2 font-mono text-white"
+                    className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 font-mono text-gray-900"
                   />
                 </div>
                 <div>
-                  <label className="block text-zinc-400 mb-1">Intra-State Freight (₹)</label>
+                  <label className="block font-semibold text-gray-700 mb-1">Intra-State Freight (₹)</label>
                   <input
                     type="number"
                     value={settingsDraft.intra_state_freight_rupees}
@@ -1013,11 +967,11 @@ export default function AdminPanel({
                         intra_state_freight_rupees: e.target.value,
                       })
                     }
-                    className="w-full rounded-xl border border-white/15 bg-black/50 px-3 py-2 font-mono text-white"
+                    className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 font-mono text-gray-900"
                   />
                 </div>
                 <div>
-                  <label className="block text-zinc-400 mb-1">Inter-State Freight (₹)</label>
+                  <label className="block font-semibold text-gray-700 mb-1">Inter-State Freight (₹)</label>
                   <input
                     type="number"
                     value={settingsDraft.inter_state_freight_rupees}
@@ -1027,61 +981,61 @@ export default function AdminPanel({
                         inter_state_freight_rupees: e.target.value,
                       })
                     }
-                    className="w-full rounded-xl border border-white/15 bg-black/50 px-3 py-2 font-mono text-white"
+                    className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 font-mono text-gray-900"
                   />
                 </div>
                 <div>
-                  <label className="block text-zinc-400 mb-1">Logo Proof Days</label>
+                  <label className="block font-semibold text-gray-700 mb-1">Logo Proof Days</label>
                   <input
                     type="number"
                     value={settingsDraft.proof_days}
                     onChange={(e) =>
                       setSettingsDraft({ ...settingsDraft, proof_days: e.target.value })
                     }
-                    className="w-full rounded-xl border border-white/15 bg-black/50 px-3 py-2 font-mono text-white"
+                    className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 font-mono text-gray-900"
                   />
                 </div>
                 <div>
-                  <label className="block text-zinc-400 mb-1">QC &amp; Packing Days</label>
+                  <label className="block font-semibold text-gray-700 mb-1">QC &amp; Packing Days</label>
                   <input
                     type="number"
                     value={settingsDraft.qc_packing_days}
                     onChange={(e) =>
                       setSettingsDraft({ ...settingsDraft, qc_packing_days: e.target.value })
                     }
-                    className="w-full rounded-xl border border-white/15 bg-black/50 px-3 py-2 font-mono text-white"
+                    className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 font-mono text-gray-900"
                   />
                 </div>
                 <div>
-                  <label className="block text-zinc-400 mb-1">Transit Days</label>
+                  <label className="block font-semibold text-gray-700 mb-1">Transit Days</label>
                   <input
                     type="number"
                     value={settingsDraft.transit_days}
                     onChange={(e) =>
                       setSettingsDraft({ ...settingsDraft, transit_days: e.target.value })
                     }
-                    className="w-full rounded-xl border border-white/15 bg-black/50 px-3 py-2 font-mono text-white"
+                    className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 font-mono text-gray-900"
                   />
                 </div>
                 <div>
-                  <label className="block text-zinc-400 mb-1">Max Items / Box</label>
+                  <label className="block font-semibold text-gray-700 mb-1">Max Items / Box</label>
                   <input
                     type="number"
                     value={settingsDraft.box_max_items}
                     onChange={(e) =>
                       setSettingsDraft({ ...settingsDraft, box_max_items: e.target.value })
                     }
-                    className="w-full rounded-xl border border-white/15 bg-black/50 px-3 py-2 font-mono text-white"
+                    className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 font-mono text-gray-900"
                   />
                 </div>
               </div>
             </form>
           )}
 
-          {/* Branding Options Editor */}
-          <div className="rounded-3xl border border-white/10 bg-[#0B120F]/95 p-6 space-y-4">
-            <h3 className="text-base font-bold text-white flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-champagne-300" /> Branding Rates &amp; Capacities
+          {/* Branding Options */}
+          <div className="rounded-2xl border border-stone-200 bg-white p-6 space-y-4 shadow-card">
+            <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
+              <Sparkles className="h-4 w-4 text-amber-700" /> Branding Rates &amp; Daily Capacities
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {brandingOptions.map((b) => {
@@ -1089,12 +1043,12 @@ export default function AdminPanel({
                 return (
                   <div
                     key={b._id}
-                    className="rounded-2xl border border-white/10 bg-black/40 p-4 space-y-3 text-xs"
+                    className="rounded-xl border border-stone-200 bg-[#FAF8F5] p-4 space-y-3 text-xs"
                   >
-                    <p className="font-mono font-bold uppercase text-emerald-300">{b.method}</p>
+                    <p className="font-mono font-bold uppercase text-emerald-800">{b.method}</p>
                     <div className="grid grid-cols-3 gap-2">
                       <div>
-                        <span className="text-[10px] text-zinc-400 block">Unit (₹)</span>
+                        <span className="text-gray-600 block mb-1">Unit (₹)</span>
                         <input
                           type="number"
                           value={d.cost_rupees ?? ''}
@@ -1104,11 +1058,11 @@ export default function AdminPanel({
                               [b._id]: { ...d, cost_rupees: e.target.value },
                             }))
                           }
-                          className="w-full rounded-lg border border-white/15 bg-black/60 px-2 py-1 font-mono text-white"
+                          className="w-full rounded-lg border border-stone-300 bg-white px-2 py-1.5 font-mono text-gray-900"
                         />
                       </div>
                       <div>
-                        <span className="text-[10px] text-zinc-400 block">Setup (₹)</span>
+                        <span className="text-gray-600 block mb-1">Setup (₹)</span>
                         <input
                           type="number"
                           value={d.setup_rupees ?? ''}
@@ -1118,11 +1072,11 @@ export default function AdminPanel({
                               [b._id]: { ...d, setup_rupees: e.target.value },
                             }))
                           }
-                          className="w-full rounded-lg border border-white/15 bg-black/60 px-2 py-1 font-mono text-white"
+                          className="w-full rounded-lg border border-stone-300 bg-white px-2 py-1.5 font-mono text-gray-900"
                         />
                       </div>
                       <div>
-                        <span className="text-[10px] text-zinc-400 block">Cap/Day</span>
+                        <span className="text-gray-600 block mb-1">Cap/Day</span>
                         <input
                           type="number"
                           value={d.daily_capacity ?? ''}
@@ -1132,14 +1086,14 @@ export default function AdminPanel({
                               [b._id]: { ...d, daily_capacity: e.target.value },
                             }))
                           }
-                          className="w-full rounded-lg border border-white/15 bg-black/60 px-2 py-1 font-mono text-white"
+                          className="w-full rounded-lg border border-stone-300 bg-white px-2 py-1.5 font-mono text-gray-900"
                         />
                       </div>
                     </div>
                     <button
                       type="button"
                       onClick={() => handleSaveBranding(b._id)}
-                      className="w-full rounded-lg border border-emerald-400/35 bg-emerald-500/15 hover:bg-emerald-500/25 py-1.5 font-semibold text-emerald-200"
+                      className="w-full rounded-lg border border-emerald-700 bg-white hover:bg-emerald-50 py-1.5 font-semibold text-emerald-900"
                     >
                       Save {b.method}
                     </button>
@@ -1149,43 +1103,43 @@ export default function AdminPanel({
             </div>
           </div>
 
-          {/* Catalog Table & New Product CTA */}
-          <div className="rounded-3xl border border-white/10 bg-[#0B120F]/95 p-6 space-y-5">
+          {/* Catalog Manager Table */}
+          <div className="rounded-2xl border border-stone-200 bg-white p-6 space-y-5 shadow-card">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                  <Package className="h-4 w-4 text-emerald-400" /> Catalog Manager ({products.length}{' '}
+                <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
+                  <Package className="h-5 w-5 text-emerald-800" /> Catalog Manager ({products.length}{' '}
                   SKUs)
                 </h3>
-                <p className="text-xs text-zinc-400">
-                  Update prices, stock, slabs, or upload real product photos directly to AWS S3.
+                <p className="text-xs text-gray-500">
+                  Update prices, ready stock, volume slabs, or upload product photos to S3.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowNewProduct((v) => !v)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-champagne-400 hover:bg-champagne-300 text-obsidian-950 font-bold px-4 py-2 text-xs"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-900 hover:bg-emerald-800 text-white font-semibold px-4 py-2 text-xs"
               >
-                <Plus className="h-3.5 w-3.5" /> Add Verified SKU
+                <Plus className="h-3.5 w-3.5" /> Add Product
               </button>
             </div>
 
             {showNewProduct && (
               <form
                 onSubmit={handleCreateProduct}
-                className="rounded-2xl border border-champagne-400/30 bg-black/45 p-4 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs"
+                className="rounded-xl border border-stone-200 bg-[#FAF8F5] p-4 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs"
               >
                 <input
                   required
                   placeholder="Product Name"
                   value={newProd.name}
                   onChange={(e) => setNewProd({ ...newProd, name: e.target.value })}
-                  className="rounded-xl border border-white/15 bg-black/60 px-3 py-2 text-white"
+                  className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-gray-900"
                 />
                 <select
                   value={newProd.category}
                   onChange={(e) => setNewProd({ ...newProd, category: e.target.value })}
-                  className="rounded-xl border border-white/15 bg-[#0B120F] px-3 py-2 text-white"
+                  className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-gray-900"
                 >
                   {['Drinkware', 'Desk', 'Food', 'Textile', 'Decor'].map((c) => (
                     <option key={c} value={c}>
@@ -1199,59 +1153,58 @@ export default function AdminPanel({
                   placeholder="Price (₹)"
                   value={newProd.price_rupees}
                   onChange={(e) => setNewProd({ ...newProd, price_rupees: e.target.value })}
-                  className="rounded-xl border border-white/15 bg-black/60 px-3 py-2 font-mono text-white"
+                  className="rounded-lg border border-stone-300 bg-white px-3 py-2 font-mono text-gray-900"
                 />
                 <input
                   required
                   placeholder="Artisan Group"
                   value={newProd.artisan_group}
                   onChange={(e) => setNewProd({ ...newProd, artisan_group: e.target.value })}
-                  className="rounded-xl border border-white/15 bg-black/60 px-3 py-2 text-white"
+                  className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-gray-900"
                 />
                 <input
                   required
                   placeholder="Location"
                   value={newProd.artisan_location}
                   onChange={(e) => setNewProd({ ...newProd, artisan_location: e.target.value })}
-                  className="rounded-xl border border-white/15 bg-black/60 px-3 py-2 text-white"
+                  className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-gray-900"
                 />
                 <button
                   type="submit"
-                  className="rounded-xl bg-emerald-500 text-obsidian-950 font-bold py-2"
+                  className="rounded-lg bg-emerald-900 text-white font-semibold py-2"
                 >
                   Create Product
                 </button>
               </form>
             )}
 
-            {/* Desktop Table */}
-            <div className="hidden lg:block overflow-x-auto rounded-2xl border border-white/10">
+            <div className="hidden lg:block overflow-x-auto rounded-xl border border-stone-200">
               <table className="w-full text-xs">
-                <thead className="bg-white/[0.04] text-zinc-400 font-mono">
+                <thead className="bg-stone-50 text-gray-600">
                   <tr>
-                    <th className="px-4 py-3 text-left">SKU</th>
-                    <th className="px-3 py-3 text-right">Price (₹)</th>
-                    <th className="px-3 py-3 text-right">Stock</th>
-                    <th className="px-3 py-3 text-right">Cap/Day</th>
-                    <th className="px-3 py-3 text-center">GST %</th>
-                    <th className="px-4 py-3 text-right">Actions</th>
+                    <th className="px-4 py-3 text-left font-semibold">SKU</th>
+                    <th className="px-3 py-3 text-right font-semibold">Price (₹)</th>
+                    <th className="px-3 py-3 text-right font-semibold">Stock</th>
+                    <th className="px-3 py-3 text-right font-semibold">Cap/Day</th>
+                    <th className="px-3 py-3 text-center font-semibold">GST %</th>
+                    <th className="px-4 py-3 text-right font-semibold">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/10">
+                <tbody className="divide-y divide-stone-200">
                   {products.map((p) => {
                     const d = productDrafts[p._id] || {};
                     return (
-                      <tr key={p._id} className="hover:bg-white/[0.02]">
+                      <tr key={p._id} className="hover:bg-stone-50/60">
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-3">
-                            <div className="h-10 w-10 rounded-lg overflow-hidden shrink-0 border border-white/10">
-                              <ProductArtwork product={p} compact />
+                            <div className="h-10 w-12 rounded-lg overflow-hidden shrink-0 border border-stone-200">
+                              <ProductArtwork product={p} />
                             </div>
                             <div className="min-w-0">
-                              <p className="font-semibold text-white truncate max-w-[230px]">
+                              <p className="font-semibold text-gray-900 truncate max-w-[230px]">
                                 {p.name}
                               </p>
-                              <p className="text-[10px] text-zinc-400">
+                              <p className="text-[11px] text-gray-500">
                                 {p.artisan_group} · {p.is_simulated ? 'Simulated' : 'Verified'}
                               </p>
                             </div>
@@ -1267,7 +1220,7 @@ export default function AdminPanel({
                                 [p._id]: { ...d, price_rupees: e.target.value },
                               }))
                             }
-                            className="w-20 rounded-lg border border-white/15 bg-black/50 px-2 py-1 text-right font-mono text-white"
+                            className="w-20 rounded-lg border border-stone-300 bg-white px-2 py-1 text-right font-mono text-gray-900"
                           />
                         </td>
                         <td className="px-3 py-3 text-right">
@@ -1280,7 +1233,7 @@ export default function AdminPanel({
                                 [p._id]: { ...d, stock: e.target.value },
                               }))
                             }
-                            className="w-20 rounded-lg border border-white/15 bg-black/50 px-2 py-1 text-right font-mono text-white"
+                            className="w-20 rounded-lg border border-stone-300 bg-white px-2 py-1 text-right font-mono text-gray-900"
                           />
                         </td>
                         <td className="px-3 py-3 text-right">
@@ -1293,7 +1246,7 @@ export default function AdminPanel({
                                 [p._id]: { ...d, daily_capacity: e.target.value },
                               }))
                             }
-                            className="w-20 rounded-lg border border-white/15 bg-black/50 px-2 py-1 text-right font-mono text-white"
+                            className="w-20 rounded-lg border border-stone-300 bg-white px-2 py-1 text-right font-mono text-gray-900"
                           />
                         </td>
                         <td className="px-3 py-3 text-center">
@@ -1305,7 +1258,7 @@ export default function AdminPanel({
                                 [p._id]: { ...d, gst_rate: e.target.value },
                               }))
                             }
-                            className="rounded-lg border border-white/15 bg-[#0B120F] px-2 py-1 font-mono text-white"
+                            className="rounded-lg border border-stone-300 bg-white px-2 py-1 font-mono text-gray-900"
                           >
                             <option value="5">5%</option>
                             <option value="12">12%</option>
@@ -1314,8 +1267,8 @@ export default function AdminPanel({
                         </td>
                         <td className="px-4 py-3 text-right">
                           <div className="inline-flex items-center gap-1.5">
-                            <label className="cursor-pointer rounded-lg border border-white/15 bg-white/[0.04] hover:bg-white/[0.1] px-2.5 py-1 text-[11px] text-zinc-200 inline-flex items-center gap-1">
-                              <ImageIcon className="h-3 w-3 text-champagne-300" />
+                            <label className="cursor-pointer rounded-lg border border-stone-300 bg-white hover:bg-stone-50 px-2.5 py-1 text-xs font-medium text-gray-700 inline-flex items-center gap-1">
+                              <ImageIcon className="h-3.5 w-3.5 text-amber-700" />
                               {uploadingPhotoId === p._id ? '...' : 'Photo'}
                               <input
                                 type="file"
@@ -1329,14 +1282,14 @@ export default function AdminPanel({
                             <button
                               type="button"
                               onClick={() => handleOpenSlabs(p)}
-                              className="rounded-lg border border-white/15 bg-white/[0.04] hover:bg-white/[0.1] px-2.5 py-1 text-[11px] text-zinc-200 inline-flex items-center gap-1"
+                              className="rounded-lg border border-stone-300 bg-white hover:bg-stone-50 px-2.5 py-1 text-xs font-medium text-gray-700 inline-flex items-center gap-1"
                             >
-                              <Layers className="h-3 w-3 text-emerald-400" /> Slabs
+                              <Layers className="h-3.5 w-3.5 text-emerald-700" /> Slabs
                             </button>
                             <button
                               type="button"
                               onClick={() => handleSaveProduct(p._id)}
-                              className="rounded-lg bg-emerald-500 hover:bg-emerald-400 text-obsidian-950 font-bold px-2.5 py-1 text-[11px]"
+                              className="rounded-lg bg-emerald-900 hover:bg-emerald-800 text-white font-semibold px-3 py-1 text-xs"
                             >
                               Save
                             </button>
@@ -1349,18 +1302,19 @@ export default function AdminPanel({
               </table>
             </div>
 
-            {/* Mobile Cards */}
             <div className="lg:hidden space-y-3">
               {products.map((p) => {
                 const d = productDrafts[p._id] || {};
                 return (
                   <div
                     key={p._id}
-                    className="rounded-2xl border border-white/10 bg-black/40 p-4 space-y-3 text-xs"
+                    className="rounded-xl border border-stone-200 bg-[#FAF8F5] p-4 space-y-3 text-xs"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-bold text-white">{p.name}</span>
-                      <span className="font-mono text-emerald-300">₹{d.price_rupees}</span>
+                      <span className="font-bold text-gray-900">{p.name}</span>
+                      <span className="font-mono font-semibold text-emerald-800">
+                        ₹{d.price_rupees}
+                      </span>
                     </div>
                     <div className="grid grid-cols-3 gap-2">
                       <input
@@ -1372,7 +1326,7 @@ export default function AdminPanel({
                             [p._id]: { ...d, price_rupees: e.target.value },
                           }))
                         }
-                        className="rounded-lg border border-white/15 bg-black/60 px-2 py-1 font-mono text-white"
+                        className="rounded-lg border border-stone-300 bg-white px-2 py-1.5 font-mono text-gray-900"
                       />
                       <input
                         type="number"
@@ -1383,12 +1337,12 @@ export default function AdminPanel({
                             [p._id]: { ...d, stock: e.target.value },
                           }))
                         }
-                        className="rounded-lg border border-white/15 bg-black/60 px-2 py-1 font-mono text-white"
+                        className="rounded-lg border border-stone-300 bg-white px-2 py-1.5 font-mono text-gray-900"
                       />
                       <button
                         type="button"
                         onClick={() => handleSaveProduct(p._id)}
-                        className="rounded-lg bg-emerald-500 text-obsidian-950 font-bold py-1"
+                        className="rounded-lg bg-emerald-900 text-white font-semibold py-1.5"
                       >
                         Save
                       </button>
@@ -1402,106 +1356,96 @@ export default function AdminPanel({
       )}
 
       {/* Volume Slab Modal */}
-      <AnimatePresence>
-        {slabProduct && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={() => setSlabProduct(null)}
-            className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-4"
+      {slabProduct && (
+        <div
+          onClick={() => setSlabProduct(null)}
+          className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4"
+        >
+          <form
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={handleSaveSlabs}
+            className="w-full max-w-lg rounded-2xl border border-stone-200 bg-white p-6 space-y-4 shadow-2xl"
           >
-            <motion.form
-              initial={{ scale: 0.95, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.95, opacity: 0 }}
-              onClick={(e) => e.stopPropagation()}
-              onSubmit={handleSaveSlabs}
-              className="w-full max-w-lg rounded-2xl border border-white/15 bg-[#0B120F] p-6 space-y-4 shadow-2xl"
-            >
-              <div className="flex items-center justify-between">
-                <div>
-                  <span className="text-[10px] font-mono uppercase text-emerald-400">
-                    Volume Breakpoints
-                  </span>
-                  <h4 className="text-lg font-bold text-white">{slabProduct.name}</h4>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setSlabProduct(null)}
-                  className="rounded-lg p-1.5 text-zinc-400 hover:bg-white/10"
-                >
-                  <X className="h-4 w-4" />
-                </button>
+            <div className="flex items-center justify-between">
+              <div>
+                <span className="text-xs font-semibold text-emerald-800">Volume Slabs</span>
+                <h4 className="text-lg font-bold text-gray-900">{slabProduct.name}</h4>
               </div>
+              <button
+                type="button"
+                onClick={() => setSlabProduct(null)}
+                className="rounded-lg p-1.5 text-gray-400 hover:bg-stone-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
 
-              {loadingSlabs ? (
-                <p className="text-xs text-zinc-400">Loading slabs...</p>
-              ) : (
-                <div className="space-y-2.5 text-xs">
-                  {slabsDraft.map((s, idx) => (
-                    <div key={idx} className="grid grid-cols-3 gap-2">
-                      <input
-                        type="number"
-                        value={s.min_qty}
-                        onChange={(e) =>
-                          setSlabsDraft((prev) =>
-                            prev.map((row, i) =>
-                              i === idx ? { ...row, min_qty: e.target.value } : row
-                            )
+            {loadingSlabs ? (
+              <p className="text-xs text-gray-500">Loading slabs...</p>
+            ) : (
+              <div className="space-y-2.5 text-xs">
+                {slabsDraft.map((s, idx) => (
+                  <div key={idx} className="grid grid-cols-3 gap-2">
+                    <input
+                      type="number"
+                      value={s.min_qty}
+                      onChange={(e) =>
+                        setSlabsDraft((prev) =>
+                          prev.map((row, i) =>
+                            i === idx ? { ...row, min_qty: e.target.value } : row
                           )
-                        }
-                        className="rounded-lg border border-white/15 bg-black/50 px-2.5 py-1.5 font-mono text-white"
-                      />
-                      <input
-                        type="number"
-                        value={s.max_qty}
-                        onChange={(e) =>
-                          setSlabsDraft((prev) =>
-                            prev.map((row, i) =>
-                              i === idx ? { ...row, max_qty: e.target.value } : row
-                            )
+                        )
+                      }
+                      className="rounded-lg border border-stone-300 bg-white px-2.5 py-2 font-mono text-gray-900"
+                    />
+                    <input
+                      type="number"
+                      value={s.max_qty}
+                      onChange={(e) =>
+                        setSlabsDraft((prev) =>
+                          prev.map((row, i) =>
+                            i === idx ? { ...row, max_qty: e.target.value } : row
                           )
-                        }
-                        className="rounded-lg border border-white/15 bg-black/50 px-2.5 py-1.5 font-mono text-white"
-                      />
-                      <input
-                        type="number"
-                        value={s.unit_rupees}
-                        onChange={(e) =>
-                          setSlabsDraft((prev) =>
-                            prev.map((row, i) =>
-                              i === idx ? { ...row, unit_rupees: e.target.value } : row
-                            )
+                        )
+                      }
+                      className="rounded-lg border border-stone-300 bg-white px-2.5 py-2 font-mono text-gray-900"
+                    />
+                    <input
+                      type="number"
+                      value={s.unit_rupees}
+                      onChange={(e) =>
+                        setSlabsDraft((prev) =>
+                          prev.map((row, i) =>
+                            i === idx ? { ...row, unit_rupees: e.target.value } : row
                           )
-                        }
-                        className="rounded-lg border border-white/15 bg-black/50 px-2.5 py-1.5 font-mono text-emerald-300"
-                      />
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setSlabProduct(null)}
-                  className="rounded-xl border border-white/15 px-4 py-2 text-xs text-zinc-300"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={savingSlabs}
-                  className="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-obsidian-950 font-bold px-4 py-2 text-xs"
-                >
-                  {savingSlabs ? 'Saving...' : 'Save Slabs'}
-                </button>
+                        )
+                      }
+                      className="rounded-lg border border-stone-300 bg-white px-2.5 py-2 font-mono text-emerald-800 font-semibold"
+                    />
+                  </div>
+                ))}
               </div>
-            </motion.form>
-          </motion.div>
-        )}
-      </AnimatePresence>
+            )}
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setSlabProduct(null)}
+                className="rounded-lg border border-stone-300 px-4 py-2 text-xs font-semibold text-gray-700"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={savingSlabs}
+                className="rounded-lg bg-emerald-900 hover:bg-emerald-800 text-white font-semibold px-4 py-2 text-xs"
+              >
+                {savingSlabs ? 'Saving...' : 'Save Slabs'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

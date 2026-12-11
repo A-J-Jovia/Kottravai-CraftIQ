@@ -9,20 +9,12 @@ import {
   Send,
   Factory,
   Sparkles,
-  CheckCircle2,
   ClipboardList,
 } from 'lucide-react';
 import ProductArtwork from './ProductArtwork';
 import { useToast } from './ToastProvider';
 import { apiUrl } from '../utils/api';
-import {
-  AnimatedCheckmark,
-  AnimatedNumber,
-  MaskedTextReveal,
-  SpotlightCard,
-  MagneticButton,
-  ShimmerSkeleton,
-} from './MotionPrimitives';
+import { AnimatedCheckmark, AnimatedNumber, ShimmerSkeleton } from './MotionPrimitives';
 
 export default function ArtisanPortal({ onDataUpdated }) {
   const { addToast } = useToast();
@@ -91,10 +83,7 @@ export default function ArtisanPortal({ onDataUpdated }) {
       );
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Stock update failed');
-      addToast(
-        `Logged +${delta} ready units for ${activeCluster.artisan_group}`,
-        'success'
-      );
+      addToast(`Logged +${delta} ready units for ${activeCluster.artisan_group}`, 'success');
       await loadClusters();
       onDataUpdated?.();
     } catch (err) {
@@ -147,7 +136,7 @@ export default function ArtisanPortal({ onDataUpdated }) {
       );
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to publish workshop note');
-      addToast('Workshop update published live to QR Impact Passports!', 'success');
+      addToast('Workshop note published to QR Impact Passports', 'success');
       await loadClusters();
       onDataUpdated?.();
     } catch (err) {
@@ -165,8 +154,8 @@ export default function ArtisanPortal({ onDataUpdated }) {
   if (loading && clusters.length === 0) {
     return (
       <div className="mx-auto max-w-7xl px-4 sm:px-6 py-8 space-y-5">
-        <ShimmerSkeleton className="h-36 rounded-3xl" />
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <ShimmerSkeleton className="h-32 rounded-2xl" />
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <ShimmerSkeleton className="h-64 rounded-2xl" />
           <ShimmerSkeleton className="h-64 lg:col-span-2 rounded-2xl" />
         </div>
@@ -177,38 +166,39 @@ export default function ArtisanPortal({ onDataUpdated }) {
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-6 py-8 space-y-8">
       {/* Header Banner */}
-      <div className="rounded-3xl border border-emerald-400/20 bg-gradient-to-br from-[#0F1B15] via-[#080F0C] to-[#13100A] p-6 sm:p-8 shadow-obsidian flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+      <div className="rounded-2xl border border-stone-200 bg-white p-6 sm:p-8 shadow-card flex flex-col lg:flex-row lg:items-center justify-between gap-6">
         <div className="space-y-2 max-w-2xl">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/35 bg-emerald-500/15 px-3 py-1 text-[11px] font-semibold text-emerald-200">
-            <Factory className="h-3.5 w-3.5" /> Live Cluster Capacity Telemetry
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800">
+            <Factory className="h-3.5 w-3.5" /> Live Artisan Cluster Portal
           </span>
-          <MaskedTextReveal>
-            <h2 className="font-display text-2xl sm:text-4xl font-bold text-white">
-              Tamil Nadu Artisan Collective Hub
-            </h2>
-          </MaskedTextReveal>
-          <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed">
-            Cluster leaders log daily finished units and workshop output capacity here. Every update instantly recalculates buyer delivery timelines and split-order splits.
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-gray-900">
+            Tamil Nadu Artisan Collective Telemetry
+          </h1>
+          <p className="text-sm text-gray-600 leading-relaxed">
+            Cluster leaders log daily completed stock and output capacities here. Updates immediately feed the buyer split-delivery and lead-time engine.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3 shrink-0">
-          <div className="rounded-2xl border border-white/10 bg-black/45 px-4 py-3 text-center">
-            <span className="font-mono text-xl font-bold text-emerald-300 block">
+          <div className="rounded-xl border border-stone-200 bg-[#FAF8F5] px-4 py-3 text-center">
+            <span className="font-mono text-xl font-bold text-emerald-800 block">
               {clusters.length}
             </span>
-            <span className="text-[10px] uppercase text-zinc-400">Active Clusters</span>
+            <span className="text-xs text-gray-600">Clusters</span>
           </div>
-          <div className="rounded-2xl border border-white/10 bg-black/45 px-4 py-3 text-center">
-            <span className="font-mono text-xl font-bold text-champagne-300 block">
-              <AnimatedNumber value={totalNetworkStock} format={(v) => Math.round(v).toLocaleString('en-IN')} />
+          <div className="rounded-xl border border-stone-200 bg-[#FAF8F5] px-4 py-3 text-center">
+            <span className="font-mono text-xl font-bold text-gray-900 block">
+              <AnimatedNumber
+                value={totalNetworkStock}
+                format={(v) => Math.round(v).toLocaleString('en-IN')}
+              />
             </span>
-            <span className="text-[10px] uppercase text-zinc-400">Total Ready Units</span>
+            <span className="text-xs text-gray-600">Ready Stock</span>
           </div>
           <button
             type="button"
             onClick={loadClusters}
-            className="rounded-xl border border-white/15 bg-white/[0.05] hover:bg-white/[0.1] p-3 text-zinc-200"
+            className="rounded-xl border border-stone-300 bg-white hover:bg-stone-50 p-3 text-gray-700"
             title="Refresh telemetry"
           >
             <RefreshCw className="h-4 w-4" />
@@ -216,7 +206,7 @@ export default function ArtisanPortal({ onDataUpdated }) {
         </div>
       </div>
 
-      {/* Cluster Switcher Tiles */}
+      {/* Cluster Switcher Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
         {clusters.map((c) => {
           const active = c.artisan_group === activeCluster?.artisan_group;
@@ -225,81 +215,81 @@ export default function ArtisanPortal({ onDataUpdated }) {
               key={c.artisan_group}
               type="button"
               onClick={() => setSelectedGroup(c.artisan_group)}
-              className={`text-left rounded-2xl border p-4 transition-all ${
+              className={`text-left rounded-xl border p-4 transition-all duration-150 ${
                 active
-                  ? 'border-emerald-400/55 bg-emerald-500/15 shadow-emeraldGlow'
-                  : 'border-white/10 bg-[#0B120F]/90 hover:border-white/25'
+                  ? 'border-emerald-800 bg-emerald-50/70 shadow-sm'
+                  : 'border-stone-200 bg-white hover:border-emerald-700'
               }`}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[10px] font-mono uppercase tracking-wider text-champagne-300 truncate">
+                <span className="text-xs font-medium text-amber-800 truncate">
                   {c.artisan_location}
                 </span>
-                {active && <AnimatedCheckmark className="h-3.5 w-3.5 text-emerald-300 shrink-0" />}
+                {active && <AnimatedCheckmark className="h-4 w-4 text-emerald-700 shrink-0" />}
               </div>
-              <p className="text-sm font-bold text-white mt-1 line-clamp-1">
+              <p className="text-sm font-bold text-gray-900 mt-1 line-clamp-1">
                 {c.artisan_group}
               </p>
-              <div className="flex items-center justify-between mt-3 pt-2 border-t border-white/10 text-[11px] font-mono">
-                <span className="text-emerald-300">{c.total_ready_stock} stock</span>
-                <span className="text-zinc-400">{c.sku_count} SKUs</span>
+              <div className="flex items-center justify-between mt-3 pt-2 border-t border-stone-200/80 text-xs font-mono">
+                <span className="text-emerald-800 font-semibold">{c.total_ready_stock} ready</span>
+                <span className="text-gray-500">{c.sku_count} SKUs</span>
               </div>
             </button>
           );
         })}
       </div>
 
-      {/* Active Cluster Workshop Workbench */}
+      {/* Active Cluster Workbench */}
       {activeCluster && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left 7 Cols: Stock, Capacity & SKUs */}
+          {/* Left 7 Cols */}
           <div className="lg:col-span-7 space-y-5">
-            <SpotlightCard className="rounded-2xl border border-white/10 bg-[#0B120F]/95 p-6 space-y-5">
+            <div className="rounded-2xl border border-stone-200 bg-white p-6 space-y-5 shadow-card">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <div className="inline-flex items-center gap-1.5 text-xs text-champagne-300">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-800">
                     <MapPin className="h-3.5 w-3.5" /> {activeCluster.artisan_location}
-                  </div>
-                  <h3 className="font-display text-2xl font-bold text-white mt-1">
+                  </span>
+                  <h2 className="font-display text-2xl font-bold text-gray-900 mt-1">
                     {activeCluster.artisan_group}
-                  </h3>
+                  </h2>
                 </div>
                 <div className="flex items-center gap-2">
-                  <MagneticButton
+                  <button
                     type="button"
                     disabled={savingCap}
                     onClick={() => handleStockDelta(10)}
-                    className="inline-flex items-center gap-1 rounded-xl border border-emerald-400/40 bg-emerald-500/20 hover:bg-emerald-500/30 px-3 py-2 text-xs font-bold text-emerald-200"
+                    className="inline-flex items-center gap-1 rounded-lg border border-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-3 py-2 text-xs font-semibold text-emerald-900"
                   >
                     <Plus className="h-3.5 w-3.5" /> +10 Crafted Today
-                  </MagneticButton>
-                  <MagneticButton
+                  </button>
+                  <button
                     type="button"
                     disabled={savingCap}
                     onClick={() => handleStockDelta(25)}
-                    className="inline-flex items-center gap-1 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-obsidian-950 font-bold px-3 py-2 text-xs"
+                    className="inline-flex items-center gap-1 rounded-lg bg-emerald-900 hover:bg-emerald-800 text-white font-semibold px-3 py-2 text-xs"
                   >
                     <Plus className="h-3.5 w-3.5" /> +25 Batch
-                  </MagneticButton>
+                  </button>
                 </div>
               </div>
 
               <div className="grid grid-cols-3 gap-3 text-xs">
-                <div className="rounded-xl border border-white/10 bg-black/45 p-3">
-                  <span className="text-zinc-400 block">Cluster Ready Stock</span>
-                  <span className="font-mono text-lg font-bold text-emerald-300">
+                <div className="rounded-xl border border-stone-200 bg-[#FAF8F5] p-3.5">
+                  <span className="text-gray-500 block">Cluster Ready Stock</span>
+                  <span className="font-mono text-lg font-bold text-emerald-800">
                     {activeCluster.total_ready_stock} units
                   </span>
                 </div>
-                <div className="rounded-xl border border-white/10 bg-black/45 p-3">
-                  <span className="text-zinc-400 block">Combined Daily Output</span>
-                  <span className="font-mono text-lg font-bold text-champagne-300">
+                <div className="rounded-xl border border-stone-200 bg-[#FAF8F5] p-3.5">
+                  <span className="text-gray-500 block">Daily Output</span>
+                  <span className="font-mono text-lg font-bold text-amber-800">
                     {activeCluster.combined_daily_capacity}/day
                   </span>
                 </div>
-                <div className="rounded-xl border border-white/10 bg-black/45 p-3">
-                  <span className="text-zinc-400 block">Active Orders</span>
-                  <span className="font-mono text-lg font-bold text-white">
+                <div className="rounded-xl border border-stone-200 bg-[#FAF8F5] p-3.5">
+                  <span className="text-gray-500 block">Active Orders</span>
+                  <span className="font-mono text-lg font-bold text-gray-900">
                     {activeCluster.active_orders?.length || 0}
                   </span>
                 </div>
@@ -307,50 +297,49 @@ export default function ArtisanPortal({ onDataUpdated }) {
 
               <form
                 onSubmit={handleSaveCapacity}
-                className="flex flex-wrap items-end gap-3 pt-3 border-t border-white/10"
+                className="flex flex-wrap items-end gap-3 pt-3 border-t border-stone-200"
               >
-                <div className="flex-1 min-w-[180px]">
-                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">
-                    Set Cluster Daily Capacity (Units / SKU / Day)
+                <div className="flex-1 min-w-[200px]">
+                  <label className="block text-xs font-semibold text-gray-700 mb-1.5">
+                    Daily Workshop Capacity (Units / SKU / Day)
                   </label>
                   <input
                     type="number"
                     min={1}
                     value={capacityInput}
                     onChange={(e) => setCapacityInput(e.target.value)}
-                    className="w-full rounded-xl border border-white/15 bg-black/50 px-3.5 py-2 text-sm font-mono text-white focus:border-emerald-400 focus:outline-none"
+                    className="w-full rounded-lg border border-stone-300 bg-white px-3.5 py-2 text-sm font-mono text-gray-900 focus:border-emerald-700 focus:outline-none"
                   />
                 </div>
-                <MagneticButton
+                <button
                   type="submit"
                   disabled={savingCap}
-                  className="inline-flex items-center gap-2 rounded-xl bg-champagne-400 hover:bg-champagne-300 text-obsidian-950 font-bold px-4 py-2.5 text-xs"
+                  className="inline-flex items-center gap-2 rounded-lg bg-emerald-900 hover:bg-emerald-800 text-white font-semibold px-4 py-2.5 text-xs"
                 >
-                  <Save className="h-3.5 w-3.5" /> Update Output Capacity
-                </MagneticButton>
+                  <Save className="h-3.5 w-3.5" /> Update Capacity
+                </button>
               </form>
-            </SpotlightCard>
+            </div>
 
-            {/* Cluster SKUs */}
-            <div className="rounded-2xl border border-white/10 bg-[#0B120F]/90 p-5 space-y-3">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-zinc-400 flex items-center gap-2">
-                <Hammer className="h-3.5 w-3.5 text-champagne-300" /> Craft SKUs in this Cluster
-              </h4>
+            <div className="rounded-2xl border border-stone-200 bg-white p-5 space-y-3 shadow-card">
+              <h3 className="text-sm font-bold text-gray-900 flex items-center gap-2">
+                <Hammer className="h-4 w-4 text-amber-700" /> Products Crafted Here
+              </h3>
               <div className="space-y-2.5">
                 {(activeCluster.skus || []).map((sku) => (
                   <div
                     key={sku._id}
-                    className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-black/40 p-3"
+                    className="flex items-center justify-between gap-3 rounded-xl border border-stone-200 bg-[#FAF8F5] p-3"
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="h-11 w-11 rounded-xl overflow-hidden shrink-0 border border-white/10">
-                        <ProductArtwork product={sku} compact />
+                      <div className="h-12 w-14 rounded-lg overflow-hidden shrink-0 border border-stone-200">
+                        <ProductArtwork product={sku} />
                       </div>
                       <div className="min-w-0">
-                        <p className="text-sm font-semibold text-white truncate">{sku.name}</p>
-                        <p className="text-[11px] font-mono text-zinc-400">
-                          Stock: <span className="text-emerald-300">{sku.stock}</span> · Cap:{' '}
-                          <span className="text-champagne-300">{sku.daily_capacity}/day</span>
+                        <p className="text-sm font-semibold text-gray-900 truncate">{sku.name}</p>
+                        <p className="text-xs font-mono text-gray-600">
+                          Stock: <span className="text-emerald-800 font-semibold">{sku.stock}</span> · Cap:{' '}
+                          <span className="text-amber-800 font-semibold">{sku.daily_capacity}/day</span>
                         </p>
                       </div>
                     </div>
@@ -358,7 +347,7 @@ export default function ArtisanPortal({ onDataUpdated }) {
                       type="button"
                       disabled={savingCap}
                       onClick={() => handleStockDelta(10, sku._id)}
-                      className="shrink-0 rounded-lg border border-emerald-400/35 bg-emerald-500/15 hover:bg-emerald-500/25 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-200"
+                      className="shrink-0 rounded-lg border border-emerald-700 bg-white hover:bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-900"
                     >
                       +10 Stock
                     </button>
@@ -368,65 +357,65 @@ export default function ArtisanPortal({ onDataUpdated }) {
             </div>
           </div>
 
-          {/* Right 5 Cols: Workshop Live Note & Active Production Orders */}
+          {/* Right 5 Cols */}
           <div className="lg:col-span-5 space-y-5">
             <form
               onSubmit={handleSaveNote}
-              className="rounded-2xl border border-champagne-400/25 bg-[#0B120F]/95 p-5 space-y-4"
+              className="rounded-2xl border border-stone-200 bg-white p-5 space-y-4 shadow-card"
             >
               <div className="flex items-center gap-2">
-                <Sparkles className="h-4 w-4 text-champagne-300" />
+                <Sparkles className="h-4 w-4 text-amber-700" />
                 <div>
-                  <h4 className="text-sm font-bold text-white">
-                    Live Workshop Note for QR Passport
-                  </h4>
-                  <p className="text-[11px] text-zinc-400">
-                    Appears live on client Impact Passports linked to this collective
+                  <h3 className="text-sm font-bold text-gray-900">
+                    Publish Live Workshop Note
+                  </h3>
+                  <p className="text-xs text-gray-500">
+                    Shown on client Impact Passports linked to this collective
                   </p>
                 </div>
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">
-                  Today&apos;s Workshop Status / Artisan Thank-You
+                <label className="block text-xs font-semibold text-gray-700 mb-1">
+                  Today&apos;s Status / Artisan Message
                 </label>
                 <textarea
                   rows={2}
                   value={noteInput}
                   onChange={(e) => setNoteInput(e.target.value)}
-                  placeholder="e.g., 14 women artisans completing polishing & beeswax coating on today's corporate batch!"
-                  className="w-full rounded-xl border border-white/15 bg-black/50 p-3 text-xs text-white placeholder:text-zinc-500 focus:border-champagne-400 focus:outline-none"
+                  placeholder="e.g., 14 artisans completing polishing & natural beeswax coating on this week's corporate batch."
+                  className="w-full rounded-lg border border-stone-300 bg-white p-3 text-xs text-gray-900 placeholder:text-gray-400 focus:border-emerald-700 focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">
-                  Collective Heritage Story
+                <label className="block text-xs font-semibold text-gray-700 mb-1">
+                  Heritage Story
                 </label>
                 <textarea
                   rows={3}
                   value={storyInput}
                   onChange={(e) => setStoryInput(e.target.value)}
-                  className="w-full rounded-xl border border-white/15 bg-black/50 p-3 text-xs text-zinc-200 focus:border-emerald-400 focus:outline-none"
+                  className="w-full rounded-lg border border-stone-300 bg-white p-3 text-xs text-gray-800 focus:border-emerald-700 focus:outline-none"
                 />
               </div>
 
-              <MagneticButton
+              <button
                 type="submit"
                 disabled={savingNote}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-champagne-400 to-amber-300 text-obsidian-950 font-bold py-2.5 text-xs"
+                className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-900 hover:bg-emerald-800 text-white font-semibold py-2.5 text-xs"
               >
                 <Send className="h-3.5 w-3.5" />
-                {savingNote ? 'Publishing...' : 'Publish Live to QR Passports'}
-              </MagneticButton>
+                {savingNote ? 'Publishing...' : 'Publish to QR Passports'}
+              </button>
             </form>
 
-            <div className="rounded-2xl border border-white/10 bg-[#0B120F]/90 p-5 space-y-3">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-zinc-400 flex items-center gap-2">
-                <ClipboardList className="h-3.5 w-3.5 text-emerald-400" /> Assigned Bulk Orders
-              </h4>
-              {(!activeCluster.active_orders || activeCluster.active_orders.length === 0) ? (
-                <p className="text-xs text-zinc-500">
+            <div className="rounded-2xl border border-stone-200 bg-white p-5 space-y-3 shadow-card">
+              <h3 className="text-sm font-bold text-gray-900 flex items-center gap-2">
+                <ClipboardList className="h-4 w-4 text-emerald-700" /> Assigned Bulk Orders
+              </h3>
+              {!activeCluster.active_orders || activeCluster.active_orders.length === 0 ? (
+                <p className="text-xs text-gray-500">
                   No active production orders assigned to {activeCluster.artisan_group} yet.
                 </p>
               ) : (
@@ -434,18 +423,18 @@ export default function ArtisanPortal({ onDataUpdated }) {
                   {activeCluster.active_orders.map((ord) => (
                     <div
                       key={ord.quote_number}
-                      className="rounded-xl border border-emerald-400/20 bg-emerald-500/10 p-3 flex items-center justify-between gap-2 text-xs"
+                      className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 flex items-center justify-between gap-2 text-xs"
                     >
                       <div>
-                        <p className="font-mono font-bold text-white">
+                        <p className="font-mono font-bold text-gray-900">
                           {ord.quote_number} · {ord.client_name}
                         </p>
-                        <p className="text-[11px] text-zinc-300">
+                        <p className="text-gray-700">
                           {ord.quantity} hampers {ord.batch_label ? `(${ord.batch_label})` : ''}
                         </p>
                       </div>
-                      <span className="inline-flex items-center gap-1 rounded-full bg-black/50 border border-emerald-400/35 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-300">
-                        <PackageCheck className="h-3 w-3" /> {ord.status}
+                      <span className="inline-flex items-center gap-1 rounded-full bg-white border border-emerald-200 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
+                        <PackageCheck className="h-3.5 w-3.5" /> {ord.status}
                       </span>
                     </div>
                   ))}
