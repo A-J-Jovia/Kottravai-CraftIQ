@@ -76,9 +76,40 @@ function buildPriceSlabsForProducts(insertedProducts) {
   return slabs;
 }
 
+const SKU_DEFAULT_PHOTOS = {
+  'Handcrafted Brass & Copper Flask': 'https://images.unsplash.com/photo-1739484440756-03afc18ca096?auto=format&fit=crop&w=800&q=85',
+  'Upcycled Banana Fiber Desk Organizer': 'https://images.unsplash.com/photo-1622153093514-4dd0078ac132?auto=format&fit=crop&w=800&q=85',
+  'Seed Paper & Cork Executive Journal': 'https://images.unsplash.com/photo-1654542645844-590f5b8c146a?auto=format&fit=crop&w=800&q=85',
+  'Chettinad Terracotta Espresso Mug Set': 'https://images.unsplash.com/photo-1776975817012-c7a78c430e9e?auto=format&fit=crop&w=800&q=85',
+  'Thoothukudi Palmyra Leaf Utility Basket': 'https://images.unsplash.com/photo-1455669175216-9017c9b02fc6?auto=format&fit=crop&w=800&q=85',
+  'Polished Coconut Shell Serving Bowl Pair': 'https://images.unsplash.com/photo-1651589822716-2bb531112b8a?auto=format&fit=crop&w=800&q=85',
+  'Organic Little Millet & Jaggery Granola Jar': 'https://images.unsplash.com/photo-1724441980123-aca7911329d0?auto=format&fit=crop&w=800&q=85',
+  'Hand-Carved Neem Wood Grooming Comb': 'https://images.unsplash.com/photo-1680670500665-22e480bcb0fa?auto=format&fit=crop&w=800&q=85',
+  'Erode Handloom Ikat 14-inch Laptop Sleeve': 'https://images.unsplash.com/photo-1524679813234-66a389fe1a42?auto=format&fit=crop&w=800&q=85',
+  'Nilgiri Single-Origin Orthodox Tea Caddy': 'https://images.unsplash.com/photo-1606163017137-888c0177b3dd?auto=format&fit=crop&w=800&q=85',
+  'Bamboo & Recycled Brass Pen Set': 'https://images.unsplash.com/photo-1518674660708-0e2c0473e68e?auto=format&fit=crop&w=800&q=85',
+  'Kanchipuram Cotton & Jute Tote Bag': 'https://images.unsplash.com/photo-1544816155-12df9643f363?auto=format&fit=crop&w=800&q=85',
+  'Beeswax & Vetiver Soy Candle in Brass Urli': 'https://images.unsplash.com/photo-1643122966676-29e8597257f7?auto=format&fit=crop&w=800&q=85',
+  'Handcrafted Rosewood & Brass Coaster Set (4 pcs)': 'https://images.unsplash.com/photo-1586904118338-8ce35f4417dc?auto=format&fit=crop&w=800&q=85',
+  'Kodaikanal Wildflower Honey & Dipper Duo': 'https://images.unsplash.com/photo-1654515722385-c684c5331c04?auto=format&fit=crop&w=800&q=85',
+  'Korai Grass Foldable Table Runner': 'https://images.unsplash.com/photo-1775806099746-1b0252615522?auto=format&fit=crop&w=800&q=85',
+  'Artisan Copper Tumbler Pair (Hammered)': 'https://images.unsplash.com/photo-1503726800290-d5f1a00e05b0?auto=format&fit=crop&w=800&q=85',
+  'Upcycled Cotton Rag Desk Planner & Sticky Pad': 'https://images.unsplash.com/photo-1591195852468-03a01d1375d6?auto=format&fit=crop&w=800&q=85',
+  'Spiced Filter Coffee & Brass Davara Set': 'https://images.unsplash.com/photo-1758387941825-a6ecaec9c14d?auto=format&fit=crop&w=800&q=85',
+  'Banana Fiber & Cork Tech Cable Pouch': 'https://images.unsplash.com/photo-1573036122728-a64d279b7f40?auto=format&fit=crop&w=800&q=85',
+  'Terracotta Self-Watering Desk Planter': 'https://images.unsplash.com/photo-1468531390554-9f62f9767a87?auto=format&fit=crop&w=800&q=85',
+  'Handloom Kalamkari Silk-Cotton Stole': 'https://images.unsplash.com/photo-1562869929-bda0650edb1f?auto=format&fit=crop&w=800&q=85',
+  'Artisan Moringa & Curry Leaf Millet Cookies': 'https://images.unsplash.com/photo-1631311253861-52eaf0337adb?auto=format&fit=crop&w=800&q=85',
+  'Bamboo Insulated Flask with Tea Infuser': 'https://images.unsplash.com/photo-1794229904392-e3ae929fc755?auto=format&fit=crop&w=800&q=85',
+  'Herbal Bath & Lemongrass Soap Trio': 'https://images.unsplash.com/photo-1584305574647-0cc949a2bb9f?auto=format&fit=crop&w=800&q=85',
+};
+
 async function seed() {
   const productsPath = path.join(__dirname, '..', 'data', 'products.json');
-  const rawProducts = JSON.parse(fs.readFileSync(productsPath, 'utf-8'));
+  const rawProducts = JSON.parse(fs.readFileSync(productsPath, 'utf-8')).map((item) => ({
+    ...item,
+    image_url: item.image_url || SKU_DEFAULT_PHOTOS[item.name] || null,
+  }));
 
   if (!Array.isArray(rawProducts) || rawProducts.length !== 25) {
     throw new Error(`Expected 25 products in ${productsPath}, found ${rawProducts.length}`);

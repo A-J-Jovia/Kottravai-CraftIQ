@@ -16,10 +16,20 @@
     "artisan_hours": 4.5,
     "plastic_avoided_grams": 350,
     "premium_score": 92,
-    "tags": ["brass", "copper", "sustainable", "executive", "hydration"],
-    "branding_methods": ["engraving", "sleeve_print"],
+    "tags": [
+      "brass",
+      "copper",
+      "sustainable",
+      "executive",
+      "hydration"
+    ],
+    "branding_methods": [
+      "engraving",
+      "sleeve_print"
+    ],
     "mockup_surface": "cylinder",
-    "is_simulated": true
+    "is_simulated": true,
+    "image_url": "https://images.unsplash.com/photo-1739484440756-03afc18ca096?auto=format&fit=crop&w=800&q=85"
   },
   {
     "name": "Upcycled Banana Fiber Desk Organizer",
@@ -35,13 +45,23 @@
     "hsn": "4602",
     "size_units": 2,
     "weight_grams": 310,
-    "artisan_hours": 3.0,
+    "artisan_hours": 3,
     "plastic_avoided_grams": 220,
     "premium_score": 85,
-    "tags": ["banana-fiber", "upcycled", "women-led", "desk", "organizer"],
-    "branding_methods": ["engraving", "sleeve_print"],
+    "tags": [
+      "banana-fiber",
+      "upcycled",
+      "women-led",
+      "desk",
+      "organizer"
+    ],
+    "branding_methods": [
+      "engraving",
+      "sleeve_print"
+    ],
     "mockup_surface": "flat_box",
-    "is_simulated": true
+    "is_simulated": true,
+    "image_url": "https://images.unsplash.com/photo-1622153093514-4dd0078ac132?auto=format&fit=crop&w=800&q=85"
   },
   {
     "name": "Seed Paper & Cork Executive Journal",
@@ -60,10 +80,20 @@
     "artisan_hours": 1.5,
     "plastic_avoided_grams": 120,
     "premium_score": 78,
-    "tags": ["seed-paper", "cork", "journal", "stationery", "zero-waste"],
-    "branding_methods": ["engraving", "sleeve_print"],
+    "tags": [
+      "seed-paper",
+      "cork",
+      "journal",
+      "stationery",
+      "zero-waste"
+    ],
+    "branding_methods": [
+      "engraving",
+      "sleeve_print"
+    ],
     "mockup_surface": "notebook",
-    "is_simulated": true
+    "is_simulated": true,
+    "image_url": "https://images.unsplash.com/photo-1654542645844-590f5b8c146a?auto=format&fit=crop&w=800&q=85"
   },
   {
     "name": "Chettinad Terracotta Espresso Mug Set",
@@ -82,10 +112,19 @@
     "artisan_hours": 2.8,
     "plastic_avoided_grams": 180,
     "premium_score": 80,
-    "tags": ["terracotta", "mug", "clay", "chettinad", "drinkware"],
-    "branding_methods": ["sleeve_print"],
+    "tags": [
+      "terracotta",
+      "mug",
+      "clay",
+      "chettinad",
+      "drinkware"
+    ],
+    "branding_methods": [
+      "sleeve_print"
+    ],
     "mockup_surface": "cylinder",
-    "is_simulated": true
+    "is_simulated": true,
+    "image_url": "https://images.unsplash.com/photo-1776975817012-c7a78c430e9e?auto=format&fit=crop&w=800&q=85"
   },
   {
     "name": "Thoothukudi Palmyra Leaf Utility Basket",
@@ -104,10 +143,20 @@
     "artisan_hours": 3.2,
     "plastic_avoided_grams": 260,
     "premium_score": 79,
-    "tags": ["palm-leaf", "basket", "natural-dye", "woven", "shg"],
-    "branding_methods": ["sleeve_print", "none"],
+    "tags": [
+      "palm-leaf",
+      "basket",
+      "natural-dye",
+      "woven",
+      "shg"
+    ],
+    "branding_methods": [
+      "sleeve_print",
+      "none"
+    ],
     "mockup_surface": "flat_box",
-    "is_simulated": true
+    "is_simulated": true,
+    "image_url": "https://images.unsplash.com/photo-1455669175216-9017c9b02fc6?auto=format&fit=crop&w=800&q=85"
   },
   {
     "name": "Polished Coconut Shell Serving Bowl Pair",
@@ -123,13 +172,22 @@
     "hsn": "9602",
     "size_units": 2,
     "weight_grams": 220,
-    "artisan_hours": 2.0,
+    "artisan_hours": 2,
     "plastic_avoided_grams": 190,
     "premium_score": 74,
-    "tags": ["coconut-shell", "upcycled", "bowl", "eco-tableware"],
-    "branding_methods": ["engraving", "none"],
+    "tags": [
+      "coconut-shell",
+      "upcycled",
+      "bowl",
+      "eco-tableware"
+    ],
+    "branding_methods": [
+      "engraving",
+      "none"
+    ],
     "mockup_surface": "flat_box",
-    "is_simulated": true
+    "is_simulated": true,
+    "image_url": "https://images.unsplash.com/photo-1651589822716-2bb531112b8a?auto=format&fit=crop&w=800&q=85"
   },
   {
     "name": "Organic Little Millet & Jaggery Granola Jar",
@@ -148,10 +206,20 @@
     "artisan_hours": 1.2,
     "plastic_avoided_grams": 140,
     "premium_score": 76,
-    "tags": ["millet", "organic", "snacks", "glass-jar", "women-farmers"],
-    "branding_methods": ["sleeve_print", "none"],
+    "tags": [
+      "millet",
+      "organic",
+      "snacks",
+      "glass-jar",
+      "women-farmers"
+    ],
+    "branding_methods": [
+      "sleeve_print",
+      "none"
+    ],
     "mockup_surface": "cylinder",
-    "is_simulated": true
+    "is_simulated": true,
+    "image_url": "https://images.unsplash.com/photo-1724441980123-aca7911329d0?auto=format&fit=crop&w=800&q=85"
   },
   {
     "name": "Hand-Carved Neem Wood Grooming Comb",
@@ -170,10 +238,19 @@
     "artisan_hours": 0.8,
     "plastic_avoided_grams": 65,
     "premium_score": 68,
-    "tags": ["neem-wood", "zero-plastic", "wellness", "compact"],
-    "branding_methods": ["engraving", "none"],
+    "tags": [
+      "neem-wood",
+      "zero-plastic",
+      "wellness",
+      "compact"
+    ],
+    "branding_methods": [
+      "engraving",
+      "none"
+    ],
     "mockup_surface": "flat_box",
-    "is_simulated": true
+    "is_simulated": true,
+    "image_url": "https://images.unsplash.com/photo-1680670500665-22e480bcb0fa?auto=format&fit=crop&w=800&q=85"
   },
   {
     "name": "Erode Handloom Ikat 14-inch Laptop Sleeve",
@@ -192,10 +269,20 @@
     "artisan_hours": 4.2,
     "plastic_avoided_grams": 310,
     "premium_score": 90,
-    "tags": ["handloom", "laptop-sleeve", "textile", "executive", "tech-accessories"],
-    "branding_methods": ["sleeve_print", "none"],
+    "tags": [
+      "handloom",
+      "laptop-sleeve",
+      "textile",
+      "executive",
+      "tech-accessories"
+    ],
+    "branding_methods": [
+      "sleeve_print",
+      "none"
+    ],
     "mockup_surface": "flat_box",
-    "is_simulated": true
+    "is_simulated": true,
+    "image_url": "https://images.unsplash.com/photo-1524679813234-66a389fe1a42?auto=format&fit=crop&w=800&q=85"
   },
   {
     "name": "Nilgiri Single-Origin Orthodox Tea Caddy",
@@ -214,10 +301,19 @@
     "artisan_hours": 1.8,
     "plastic_avoided_grams": 110,
     "premium_score": 84,
-    "tags": ["nilgiri-tea", "tin-caddy", "gourmet", "beverage"],
-    "branding_methods": ["sleeve_print", "engraving"],
+    "tags": [
+      "nilgiri-tea",
+      "tin-caddy",
+      "gourmet",
+      "beverage"
+    ],
+    "branding_methods": [
+      "sleeve_print",
+      "engraving"
+    ],
     "mockup_surface": "cylinder",
-    "is_simulated": true
+    "is_simulated": true,
+    "image_url": "https://images.unsplash.com/photo-1606163017137-888c0177b3dd?auto=format&fit=crop&w=800&q=85"
   },
   {
     "name": "Bamboo & Recycled Brass Pen Set",
@@ -236,10 +332,20 @@
     "artisan_hours": 1.4,
     "plastic_avoided_grams": 95,
     "premium_score": 77,
-    "tags": ["bamboo", "pen", "stationery", "refillable", "desk"],
-    "branding_methods": ["engraving", "sleeve_print"],
+    "tags": [
+      "bamboo",
+      "pen",
+      "stationery",
+      "refillable",
+      "desk"
+    ],
+    "branding_methods": [
+      "engraving",
+      "sleeve_print"
+    ],
     "mockup_surface": "flat_box",
-    "is_simulated": true
+    "is_simulated": true,
+    "image_url": "https://images.unsplash.com/photo-1518674660708-0e2c0473e68e?auto=format&fit=crop&w=800&q=85"
   },
   {
     "name": "Kanchipuram Cotton & Jute Tote Bag",
@@ -258,10 +364,20 @@
     "artisan_hours": 2.1,
     "plastic_avoided_grams": 400,
     "premium_score": 75,
-    "tags": ["tote", "jute", "cotton", "plastic-alternative", "textile"],
-    "branding_methods": ["sleeve_print", "none"],
+    "tags": [
+      "tote",
+      "jute",
+      "cotton",
+      "plastic-alternative",
+      "textile"
+    ],
+    "branding_methods": [
+      "sleeve_print",
+      "none"
+    ],
     "mockup_surface": "flat_box",
-    "is_simulated": true
+    "is_simulated": true,
+    "image_url": "https://images.unsplash.com/photo-1544816155-12df9643f363?auto=format&fit=crop&w=800&q=85"
   },
   {
     "name": "Beeswax & Vetiver Soy Candle in Brass Urli",
@@ -280,10 +396,20 @@
     "artisan_hours": 3.6,
     "plastic_avoided_grams": 160,
     "premium_score": 89,
-    "tags": ["candle", "brass", "vetiver", "festive", "executive"],
-    "branding_methods": ["engraving", "sleeve_print"],
+    "tags": [
+      "candle",
+      "brass",
+      "vetiver",
+      "festive",
+      "executive"
+    ],
+    "branding_methods": [
+      "engraving",
+      "sleeve_print"
+    ],
     "mockup_surface": "cylinder",
-    "is_simulated": true
+    "is_simulated": true,
+    "image_url": "https://images.unsplash.com/photo-1643122966676-29e8597257f7?auto=format&fit=crop&w=800&q=85"
   },
   {
     "name": "Handcrafted Rosewood & Brass Coaster Set (4 pcs)",
@@ -302,10 +428,20 @@
     "artisan_hours": 2.6,
     "plastic_avoided_grams": 150,
     "premium_score": 86,
-    "tags": ["rosewood", "brass-inlay", "coasters", "desk", "reclaimed"],
-    "branding_methods": ["engraving", "sleeve_print"],
+    "tags": [
+      "rosewood",
+      "brass-inlay",
+      "coasters",
+      "desk",
+      "reclaimed"
+    ],
+    "branding_methods": [
+      "engraving",
+      "sleeve_print"
+    ],
     "mockup_surface": "flat_box",
-    "is_simulated": true
+    "is_simulated": true,
+    "image_url": "https://images.unsplash.com/photo-1586904118338-8ce35f4417dc?auto=format&fit=crop&w=800&q=85"
   },
   {
     "name": "Kodaikanal Wildflower Honey & Dipper Duo",
@@ -324,10 +460,20 @@
     "artisan_hours": 2.5,
     "plastic_avoided_grams": 130,
     "premium_score": 88,
-    "tags": ["honey", "forest-produce", "tribal-collective", "food", "glass-jar"],
-    "branding_methods": ["sleeve_print", "none"],
+    "tags": [
+      "honey",
+      "forest-produce",
+      "tribal-collective",
+      "food",
+      "glass-jar"
+    ],
+    "branding_methods": [
+      "sleeve_print",
+      "none"
+    ],
     "mockup_surface": "cylinder",
-    "is_simulated": true
+    "is_simulated": true,
+    "image_url": "https://images.unsplash.com/photo-1654515722385-c684c5331c04?auto=format&fit=crop&w=800&q=85"
   },
   {
     "name": "Korai Grass Foldable Table Runner",
@@ -343,13 +489,23 @@
     "hsn": "4601",
     "size_units": 2,
     "weight_grams": 320,
-    "artisan_hours": 4.0,
+    "artisan_hours": 4,
     "plastic_avoided_grams": 240,
     "premium_score": 83,
-    "tags": ["korai-grass", "pattamadai", "runner", "heritage", "textile"],
-    "branding_methods": ["sleeve_print", "none"],
+    "tags": [
+      "korai-grass",
+      "pattamadai",
+      "runner",
+      "heritage",
+      "textile"
+    ],
+    "branding_methods": [
+      "sleeve_print",
+      "none"
+    ],
     "mockup_surface": "flat_box",
-    "is_simulated": true
+    "is_simulated": true,
+    "image_url": "https://images.unsplash.com/photo-1775806099746-1b0252615522?auto=format&fit=crop&w=800&q=85"
   },
   {
     "name": "Artisan Copper Tumbler Pair (Hammered)",
@@ -368,10 +524,20 @@
     "artisan_hours": 4.8,
     "plastic_avoided_grams": 280,
     "premium_score": 94,
-    "tags": ["copper", "tumbler", "ayurveda", "executive", "drinkware"],
-    "branding_methods": ["engraving", "sleeve_print"],
+    "tags": [
+      "copper",
+      "tumbler",
+      "ayurveda",
+      "executive",
+      "drinkware"
+    ],
+    "branding_methods": [
+      "engraving",
+      "sleeve_print"
+    ],
     "mockup_surface": "cylinder",
-    "is_simulated": true
+    "is_simulated": true,
+    "image_url": "https://images.unsplash.com/photo-1503726800290-d5f1a00e05b0?auto=format&fit=crop&w=800&q=85"
   },
   {
     "name": "Upcycled Cotton Rag Desk Planner & Sticky Pad",
@@ -390,10 +556,19 @@
     "artisan_hours": 1.1,
     "plastic_avoided_grams": 100,
     "premium_score": 72,
-    "tags": ["cotton-paper", "upcycled", "planner", "stationery"],
-    "branding_methods": ["sleeve_print", "none"],
+    "tags": [
+      "cotton-paper",
+      "upcycled",
+      "planner",
+      "stationery"
+    ],
+    "branding_methods": [
+      "sleeve_print",
+      "none"
+    ],
     "mockup_surface": "notebook",
-    "is_simulated": true
+    "is_simulated": true,
+    "image_url": "https://images.unsplash.com/photo-1591195852468-03a01d1375d6?auto=format&fit=crop&w=800&q=85"
   },
   {
     "name": "Spiced Filter Coffee & Brass Davara Set",
@@ -412,10 +587,19 @@
     "artisan_hours": 3.4,
     "plastic_avoided_grams": 175,
     "premium_score": 91,
-    "tags": ["filter-coffee", "brass-davara", "south-indian", "executive"],
-    "branding_methods": ["engraving", "sleeve_print"],
+    "tags": [
+      "filter-coffee",
+      "brass-davara",
+      "south-indian",
+      "executive"
+    ],
+    "branding_methods": [
+      "engraving",
+      "sleeve_print"
+    ],
     "mockup_surface": "cylinder",
-    "is_simulated": true
+    "is_simulated": true,
+    "image_url": "https://images.unsplash.com/photo-1758387941825-a6ecaec9c14d?auto=format&fit=crop&w=800&q=85"
   },
   {
     "name": "Banana Fiber & Cork Tech Cable Pouch",
@@ -434,10 +618,20 @@
     "artisan_hours": 2.7,
     "plastic_avoided_grams": 185,
     "premium_score": 82,
-    "tags": ["tech-pouch", "banana-fiber", "cork", "travel", "desk"],
-    "branding_methods": ["engraving", "sleeve_print"],
+    "tags": [
+      "tech-pouch",
+      "banana-fiber",
+      "cork",
+      "travel",
+      "desk"
+    ],
+    "branding_methods": [
+      "engraving",
+      "sleeve_print"
+    ],
     "mockup_surface": "flat_box",
-    "is_simulated": true
+    "is_simulated": true,
+    "image_url": "https://images.unsplash.com/photo-1573036122728-a64d279b7f40?auto=format&fit=crop&w=800&q=85"
   },
   {
     "name": "Terracotta Self-Watering Desk Planter",
@@ -456,10 +650,20 @@
     "artisan_hours": 2.2,
     "plastic_avoided_grams": 210,
     "premium_score": 79,
-    "tags": ["planter", "terracotta", "biophilic", "desk", "seeds"],
-    "branding_methods": ["sleeve_print", "none"],
+    "tags": [
+      "planter",
+      "terracotta",
+      "biophilic",
+      "desk",
+      "seeds"
+    ],
+    "branding_methods": [
+      "sleeve_print",
+      "none"
+    ],
     "mockup_surface": "cylinder",
-    "is_simulated": true
+    "is_simulated": true,
+    "image_url": "https://images.unsplash.com/photo-1468531390554-9f62f9767a87?auto=format&fit=crop&w=800&q=85"
   },
   {
     "name": "Handloom Kalamkari Silk-Cotton Stole",
@@ -478,10 +682,20 @@
     "artisan_hours": 5.5,
     "plastic_avoided_grams": 200,
     "premium_score": 96,
-    "tags": ["stole", "handloom", "natural-dye", "vip", "leadership"],
-    "branding_methods": ["sleeve_print", "none"],
+    "tags": [
+      "stole",
+      "handloom",
+      "natural-dye",
+      "vip",
+      "leadership"
+    ],
+    "branding_methods": [
+      "sleeve_print",
+      "none"
+    ],
     "mockup_surface": "flat_box",
-    "is_simulated": true
+    "is_simulated": true,
+    "image_url": "https://images.unsplash.com/photo-1562869929-bda0650edb1f?auto=format&fit=crop&w=800&q=85"
   },
   {
     "name": "Artisan Moringa & Curry Leaf Millet Cookies",
@@ -497,13 +711,23 @@
     "hsn": "1905",
     "size_units": 1,
     "weight_grams": 220,
-    "artisan_hours": 1.0,
+    "artisan_hours": 1,
     "plastic_avoided_grams": 90,
     "premium_score": 71,
-    "tags": ["cookies", "millet", "moringa", "healthy-snacking", "food"],
-    "branding_methods": ["sleeve_print", "none"],
+    "tags": [
+      "cookies",
+      "millet",
+      "moringa",
+      "healthy-snacking",
+      "food"
+    ],
+    "branding_methods": [
+      "sleeve_print",
+      "none"
+    ],
     "mockup_surface": "flat_box",
-    "is_simulated": true
+    "is_simulated": true,
+    "image_url": "https://images.unsplash.com/photo-1631311253861-52eaf0337adb?auto=format&fit=crop&w=800&q=85"
   },
   {
     "name": "Bamboo Insulated Flask with Tea Infuser",
@@ -522,10 +746,20 @@
     "artisan_hours": 2.4,
     "plastic_avoided_grams": 330,
     "premium_score": 87,
-    "tags": ["bamboo", "flask", "infuser", "drinkware", "engraving-ready"],
-    "branding_methods": ["engraving", "sleeve_print"],
+    "tags": [
+      "bamboo",
+      "flask",
+      "infuser",
+      "drinkware",
+      "engraving-ready"
+    ],
+    "branding_methods": [
+      "engraving",
+      "sleeve_print"
+    ],
     "mockup_surface": "cylinder",
-    "is_simulated": true
+    "is_simulated": true,
+    "image_url": "https://images.unsplash.com/photo-1794229904392-e3ae929fc755?auto=format&fit=crop&w=800&q=85"
   },
   {
     "name": "Herbal Bath & Lemongrass Soap Trio",
@@ -544,9 +778,18 @@
     "artisan_hours": 1.6,
     "plastic_avoided_grams": 145,
     "premium_score": 76,
-    "tags": ["wellness", "cold-process", "herbal", "plastic-free"],
-    "branding_methods": ["sleeve_print", "none"],
+    "tags": [
+      "wellness",
+      "cold-process",
+      "herbal",
+      "plastic-free"
+    ],
+    "branding_methods": [
+      "sleeve_print",
+      "none"
+    ],
     "mockup_surface": "flat_box",
-    "is_simulated": true
+    "is_simulated": true,
+    "image_url": "https://images.unsplash.com/photo-1584305574647-0cc949a2bb9f?auto=format&fit=crop&w=800&q=85"
   }
 ]
